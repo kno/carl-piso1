@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Dungeon Crawler Carl — Fase 3: Primera mitad</title>
+<link rel="stylesheet" href="styles.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="game-container" aria-label="Escenario 3D del juego">
+  <div id="damage-layer" aria-hidden="true"></div>
+
+  <header id="hud-top">
+    <div id="portraits">
+      <button type="button" class="portrait active" id="portrait-carl" data-character="carl" aria-label="Controlar a Carl">
+        <img src="../assets/previews/fase1/carl.webp" alt="Carl">
+        <span class="portrait-name">Carl</span>
+        <span class="hp-bar"><span class="hp-fill" id="hp-carl-fill"></span></span>
+        <span class="hp-text" id="hp-carl-text">100 / 100</span>
+        <span class="xp-text" id="xp-carl-text">Nv. 1 · 0 XP</span>
+      </button>
+      <button type="button" class="portrait" id="portrait-donut" data-character="donut" aria-label="Controlar a Dónut">
+        <img id="donut-portrait-img" src="../assets/previews/fase1/donut-v1.webp" alt="Dónut">
+        <span class="portrait-name">Dónut</span>
+        <span class="hp-bar"><span class="hp-fill" id="hp-donut-fill"></span></span>
+        <span class="hp-text" id="hp-donut-text">70 / 70</span>
+        <span class="xp-text" id="xp-donut-text">Nv. 1 · 0 XP</span>
+      </button>
+    </div>
+    <div id="audience-wrap" title="Medidor de audiencia">
+      <span>👁 Audiencia</span>
+      <span class="audience-bar"><span class="audience-fill" id="audience-fill"></span></span>
+      <span id="audience-text">0 / 100</span>
+    </div>
+    <div id="system-buttons">
+      <button type="button" id="map-btn" aria-label="Mapa completo" aria-pressed="false" title="Mapa completo (M)">🗺 Mapa</button>
+      <button type="button" id="inventory-btn" aria-label="Inventario">🎒 Inv.</button>
+      <button type="button" id="pause-btn" aria-label="Pausar">⏸ Pausa</button>
+    </div>
+  </header>
+
+  <div id="zone-label" aria-hidden="true"></div>
+  <div id="countdown-label" aria-hidden="true">Día 1 de 5</div>
+  <div id="survivors-label" aria-hidden="true">Supervivientes: 5,214</div>
+  <div id="evacuation-label" aria-hidden="true" hidden>🚶 Evacuación Meadow Lark: 0 / 10 residentes</div>
+  <div id="studio-label" aria-hidden="true" hidden>🎬 EN DIRECTO · Plató de Odette</div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <p id="glb-status" role="status" aria-live="polite">Cargando modelo 3D de la Acaparadora…</p>
+  <div id="glb-error" role="alert" hidden>
+    <strong>No se pudo cargar un modelo 3D.</strong>
+    <span id="glb-error-detail">El GLB no se cargó; se usa el sprite recortado de respaldo.</span>
+  </div>
+  <div id="interact-prompt" hidden>Presiona <b>E</b> para hablar</div>
+
+  <button type="button" id="fullscreen-btn" aria-label="Pantalla completa" aria-pressed="false" title="Pantalla completa">⛶</button>
+  <button type="button" id="debug-toggle-btn" aria-label="Mostrar depuración de animación" aria-pressed="false" title="Depuración de animación (P)">dbg</button>
+  <div id="debug-hud" hidden></div>
+
+  <!-- Minimapa (esquina superior derecha): solo zonas visitadas -->
+  <div id="minimap-wrap" hidden>
+    <span id="minimap-label">Mapa</span>
+    <canvas id="minimap-canvas" width="280" height="167" aria-label="Minimapa del piso" role="img"></canvas>
+  </div>
+
+  <div id="joystick" aria-hidden="true"><div id="joystick-knob"></div></div>
+  <div id="rotate-notice" aria-hidden="true">📱 Gira tu dispositivo para jugar en horizontal</div>
+
+  <div id="actions">
+    <button type="button" id="quick-btn" aria-label="Usar objeto rápido">🍪 Q</button>
+    <button type="button" id="switch-btn" aria-label="Cambiar de personaje">⇄ Tab</button>
+    <button type="button" id="dodge-btn" aria-label="Esquivar">💨 Esquiva</button>
+    <button type="button" id="moto-btn" aria-label="Montar en la moto de carbón" hidden>🛵 Montar</button>
+    <button type="button" id="speedbump-btn" aria-label="Colocar el Speedbump" hidden>🧱 Speedbump</button>
+    <button type="button" id="attack-btn" aria-label="Atacar">⚔ Atacar</button>
+  </div>
+
+  <!-- Pantalla de título -->
+  <div id="title-screen">
+    <h1>Dungeon Crawler Carl</h1>
+    <p class="subtitle">Fase 3 · Primera mitad del piso 1</p>
+    <p class="title-note">Desde la Transformación hasta el refugio de Meadow Lark.</p>
+    <button type="button" id="new-game-btn">▶ Nueva partida</button>
+    <button type="button" id="continue-btn" hidden>↻ Continuar</button>
+    <p class="title-hint">WASD / flechas · Ratón para apuntar · Espacio esquiva · Tab cambia · E habla, monta la moto o coloca el Speedbump en la arena · I inventario · Q objeto rápido · M mapa</p>
+  </div>
+
+  <!-- Diálogo -->
+  <div id="dialog-overlay" hidden>
+    <div id="dialog-box" role="dialog" aria-modal="true" aria-labelledby="dialog-name">
+      <img id="dialog-image" alt="" hidden>
+      <div id="dialog-speaker"><span id="dialog-name">Sistema</span></div>
+      <p id="dialog-text"></p>
+      <div id="dialog-choices"></div>
+      <div id="dialog-controls">
+        <button type="button" id="dialog-skip-btn">Saltar</button>
+        <button type="button" id="dialog-next-btn">Siguiente ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inventario / atributos -->
+  <div id="inventory-overlay" hidden>
+    <div id="inventory-box" role="dialog" aria-modal="true" aria-label="Inventario y atributos">
+      <h2>🎒 Inventario</h2>
+      <div id="inventory-main">
+        <div>
+          <h3>Equipo</h3>
+          <div class="equip-row"><span>Arma</span><span id="equip-arma">—</span><button type="button" id="unequip-arma">Quitar</button></div>
+          <div class="equip-row"><span>Amuleto</span><span id="equip-amuleto">—</span><button type="button" id="unequip-amuleto">Quitar</button></div>
+          <h3>Atributos <span id="attrs-char"></span></h3>
+          <div id="attrs-list"></div>
+          <p class="joke-note">Los Pies son un atributo oficial del Sistema. No preguntes por qué.</p>
+          <h3>Objetos rápidos</h3>
+          <button type="button" id="quick-use-btn">🍪 Usar objeto rápido (Q)</button>
+        </div>
+        <div>
+          <h3>Botín</h3>
+          <div id="inventory-grid"></div>
+        </div>
+      </div>
+      <button type="button" id="inventory-close-btn">Cerrar (I)</button>
+    </div>
+  </div>
+
+  <!-- Mapa completo (M): solo zonas visitadas -->
+  <div id="map-overlay" hidden>
+    <div id="map-box" role="dialog" aria-modal="true" aria-labelledby="map-title">
+      <h2 id="map-title">🗺 Mapa del piso</h2>
+      <p id="map-progress">Descubiertas: 0 de 9</p>
+      <canvas id="full-map-canvas" width="780" height="465" aria-label="Mapa completo del piso" role="img"></canvas>
+      <ul id="map-legend">
+        <li><span class="legend-swatch legend-combat"></span> Zona de combate</li>
+        <li><span class="legend-swatch legend-safe"></span> Zona segura</li>
+        <li><span class="legend-swatch legend-secret"></span> Zona secreta</li>
+        <li><span class="legend-swatch legend-door"></span> Puerta (ambas zonas visitadas)</li>
+        <li><span class="legend-dot legend-you"></span> Tú (personaje activo)</li>
+        <li><span class="legend-dot legend-companion"></span> Compañero</li>
+        <li>🛵 Moto de carbón</li>
+      </ul>
+      <p class="map-note">Las zonas sin visitar no se muestran. Pulsa M o Esc para cerrar.</p>
+      <button type="button" id="map-close-btn">Cerrar (M)</button>
+    </div>
+  </div>
+
+  <!-- Final del piso 1 (Paso G): resumen, audiencia y teaser del piso 2 -->
+  <div id="ending-overlay" hidden>
+    <div id="ending-box" role="dialog" aria-modal="true" aria-labelledby="ending-title">
+      <h2 id="ending-title">🏆 Piso 1 completado</h2>
+      <p class="ending-note">Carl y Dónut bajaron… y acabaron en el plató de Odette. Ya no son solo supervivientes.</p>
+      <p id="ending-audience">Audiencia final: 0 / 100</p>
+      <h3>Decisiones del piso 1</h3>
+      <ul id="ending-decisions"></ul>
+      <p id="ending-teaser">Teaser del piso 2: el descenso sigue, pero el Sistema ya os ha puesto delante de las cámaras. Lo que viene es más grande… y más peligroso.</p>
+      <div id="ending-actions">
+        <button type="button" id="ending-title-btn">Volver al título</button>
+        <button type="button" id="ending-restart-btn">Reiniciar piso 1</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pausa -->
+  <div id="pause-overlay" hidden>
+    <div class="pause-box">
+      <h2>Pausa</h2>
+      <p>Partida guardada automáticamente.</p>
+      <button type="button" id="resume-btn">▶ Seguir</button>
+      <button type="button" id="pause-inventory-btn">🎒 Inventario</button>
+    </div>
+  </div>
+
+  <div id="cdn-error" hidden>
+    <h1>No se pudo cargar el motor 3D</h1>
+    <p>Three.js no se cargó desde el CDN. Comprueba tu conexión y recarga la página.</p>
+  </div>
+</div>
+
+<script>
+  window.__gameReady = false;
+  setTimeout(function () {
+    if (!window.__gameReady) {
+      var el = document.getElementById('cdn-error');
+      if (el) el.hidden = false;
+    }
+  }, 10000);
+</script>
+<script>
+  // Pantalla completa: botón manual + intento automático en el primer toque
+  // de "Nueva partida"/"Continuar" en móvil (incluido el bloqueo en vertical).
+  // Sin tocar game.js: solo usa APIs estándar y captura errores (best-effort).
+  (function () {
+    var btn = document.getElementById('fullscreen-btn');
+    var el = document.documentElement;
+    function isFullscreen() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+    function fsSupported() {
+      return typeof el.requestFullscreen === 'function' ||
+             typeof el.webkitRequestFullscreen === 'function';
+    }
+    function requestFullscreen() {
+      try {
+        if (typeof el.requestFullscreen === 'function') {
+          var p = el.requestFullscreen();
+          if (p && p.catch) p.catch(function () {});
+        } else if (typeof el.webkitRequestFullscreen === 'function') {
+          el.webkitRequestFullscreen();
+        }
+      } catch (e) {}
+    }
+    function exitFullscreen() {
+      try {
+        if (typeof document.exitFullscreen === 'function') {
+          var p = document.exitFullscreen();
+          if (p && p.catch) p.catch(function () {});
+        } else if (typeof document.webkitExitFullscreen === 'function') {
+          document.webkitExitFullscreen();
+        }
+      } catch (e) {}
+    }
+    if (!btn || !fsSupported()) { if (btn) btn.hidden = true; return; }
+    btn.addEventListener('click', function () {
+      if (isFullscreen()) exitFullscreen(); else requestFullscreen();
+    });
+    function syncBtn() { btn.setAttribute('aria-pressed', isFullscreen() ? 'true' : 'false'); }
+    document.addEventListener('fullscreenchange', syncBtn);
+    document.addEventListener('webkitfullscreenchange', syncBtn);
+    syncBtn();
+    var autoTried = false;
+    function autoFullscreen() {
+      if (autoTried) return;
+      autoTried = true;
+      if (isFullscreen() || !fsSupported() || window.innerWidth > 1024) return;
+      requestFullscreen();
+    }
+    ['new-game-btn', 'continue-btn'].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (b) b.addEventListener('click', autoFullscreen);
+    });
+  })();
+</script>
+<script type="module" src="game.js?v=20261224d"></script>
+</body>
+</html>
