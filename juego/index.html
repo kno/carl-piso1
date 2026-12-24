@@ -4,7 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Dungeon Crawler Carl — Fase 3: Primera mitad</title>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=20261224e">
+<script>
+  // Clase «tactil»: indicaciones táctiles en vez de teclas. Parte del puntero
+  // principal y sigue a la última entrada usada (portátil táctil, tableta con teclado).
+  (function () {
+    function setTouch(on) { document.documentElement.classList.toggle('tactil', on); }
+    setTouch(matchMedia('(pointer: coarse)').matches);
+    addEventListener('pointerdown', function (e) { setTouch(e.pointerType !== 'mouse'); }, true);
+    addEventListener('keydown', function () { setTouch(false); }, true);
+  })();
+</script>
 <script type="importmap">
 {
   "imports": {
@@ -58,7 +68,7 @@
     <strong>No se pudo cargar un modelo 3D.</strong>
     <span id="glb-error-detail">El GLB no se cargó; se usa el sprite recortado de respaldo.</span>
   </div>
-  <div id="interact-prompt" hidden>Presiona <b>E</b> para hablar</div>
+  <button type="button" id="interact-prompt" hidden></button>
 
   <button type="button" id="fullscreen-btn" aria-label="Pantalla completa" aria-pressed="false" title="Pantalla completa">⛶</button>
   <button type="button" id="debug-toggle-btn" aria-label="Mostrar depuración de animación" aria-pressed="false" title="Depuración de animación (P)">dbg</button>
@@ -74,11 +84,10 @@
   <div id="rotate-notice" aria-hidden="true">📱 Gira tu dispositivo para jugar en horizontal</div>
 
   <div id="actions">
-    <button type="button" id="quick-btn" aria-label="Usar objeto rápido">🍪 Q</button>
-    <button type="button" id="switch-btn" aria-label="Cambiar de personaje">⇄ Tab</button>
+    <button type="button" id="quick-btn" aria-label="Usar objeto rápido">🍪<span class="solo-teclado"> Q</span></button>
+    <button type="button" id="switch-btn" aria-label="Cambiar de personaje">⇄<span class="solo-teclado"> Tab</span></button>
     <button type="button" id="dodge-btn" aria-label="Esquivar">💨 Esquiva</button>
-    <button type="button" id="moto-btn" aria-label="Montar en la moto de carbón" hidden>🛵 Montar</button>
-    <button type="button" id="speedbump-btn" aria-label="Colocar el Speedbump" hidden>🧱 Speedbump</button>
+    <button type="button" id="interact-btn" hidden></button>
     <button type="button" id="attack-btn" aria-label="Atacar">⚔ Atacar</button>
   </div>
 
@@ -89,7 +98,8 @@
     <p class="title-note">Desde la Transformación hasta el refugio de Meadow Lark.</p>
     <button type="button" id="new-game-btn">▶ Nueva partida</button>
     <button type="button" id="continue-btn" hidden>↻ Continuar</button>
-    <p class="title-hint">WASD / flechas · Ratón para apuntar · Espacio esquiva · Tab cambia · E habla, monta la moto o coloca el Speedbump en la arena · I inventario · Q objeto rápido · M mapa</p>
+    <p class="title-hint solo-tactil">Arrastra en la mitad izquierda para moverte · ⚔ ataca · 💨 esquiva · ⇄ cambia · 🍪 objeto rápido · El botón dorado habla, monta la moto o coloca el Speedbump · Pellizca para el zoom</p>
+    <p class="title-hint solo-teclado">WASD / flechas · Ratón para apuntar · Espacio esquiva · Tab cambia · E habla, monta la moto o coloca el Speedbump en la arena · I inventario · Q objeto rápido · M mapa</p>
   </div>
 
   <!-- Diálogo -->
@@ -119,14 +129,14 @@
           <div id="attrs-list"></div>
           <p class="joke-note">Los Pies son un atributo oficial del Sistema. No preguntes por qué.</p>
           <h3>Objetos rápidos</h3>
-          <button type="button" id="quick-use-btn">🍪 Usar objeto rápido (Q)</button>
+          <button type="button" id="quick-use-btn">🍪 Usar objeto rápido<span class="solo-teclado"> (Q)</span></button>
         </div>
         <div>
           <h3>Botín</h3>
           <div id="inventory-grid"></div>
         </div>
       </div>
-      <button type="button" id="inventory-close-btn">Cerrar (I)</button>
+      <button type="button" id="inventory-close-btn">Cerrar<span class="solo-teclado"> (I)</span></button>
     </div>
   </div>
 
@@ -145,8 +155,8 @@
         <li><span class="legend-dot legend-companion"></span> Compañero</li>
         <li>🛵 Moto de carbón</li>
       </ul>
-      <p class="map-note">Las zonas sin visitar no se muestran. Pulsa M o Esc para cerrar.</p>
-      <button type="button" id="map-close-btn">Cerrar (M)</button>
+      <p class="map-note">Las zonas sin visitar no se muestran.<span class="solo-teclado"> Pulsa M o Esc para cerrar.</span></p>
+      <button type="button" id="map-close-btn">Cerrar<span class="solo-teclado"> (M)</span></button>
     </div>
   </div>
 
@@ -246,6 +256,6 @@
     });
   })();
 </script>
-<script type="module" src="game.js?v=20261224d"></script>
+<script type="module" src="game.js?v=20261224e"></script>
 </body>
 </html>

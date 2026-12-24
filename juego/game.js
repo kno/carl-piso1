@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DIALOGS, SCENES } from './story.js';
+import { DIALOGS, SCENES } from './story.js?v=20261224e';
 // map.js se pide siempre sin caché: al sustituirlo por uno exportado basta con
 // recargar. Uno antiguo, sin ELEMENTS ni SPAWNS, vale con listas vacías.
 const { ZONES, DOORS, ELEMENTS = [], SPAWNS = [] } = await import(`./map.js?t=${Date.now()}`);
@@ -98,14 +98,14 @@ const DOOR_RECTS = buildDoorRects();
 // --- Catálogo de objetos (S5: nombres Munchkin, 5 rarezas) ---
 const RARITY_COLORS = { comun: '#9aa0a6', bueno: '#37c26a', excelente: '#4da3ff', epico: '#b45cff', legendario: '#f0a832' };
 const ITEMS = {
-  galleta_mascota: { name: 'Galleta para mascotas', rarity: 'comun', kind: 'consumable', desc: 'Cura 30 a Dónut. Con Q.' },
-  pocion: { name: 'Poción de Carl', rarity: 'bueno', kind: 'consumable', desc: 'Cura 40 al personaje activo. Con Q.' },
+  galleta_mascota: { name: 'Galleta para mascotas', rarity: 'comun', kind: 'consumable', desc: 'Cura 30 a Dónut. Con {Q|🍪}.' },
+  pocion: { name: 'Poción de Carl', rarity: 'bueno', kind: 'consumable', desc: 'Cura 40 al personaje activo. Con {Q|🍪}.' },
   cuchillo_cumpleanos: { name: 'Cuchillo de cumpleaños +1', rarity: 'comun', kind: 'arma', damage: 1, desc: 'Arma: +1 de daño.' },
   backstabby: { name: 'Backstabby el cuchillo traidor +2', rarity: 'excelente', kind: 'arma', damage: 2, desc: 'Arma: +2 de daño. Traiciona a quien sea.' },
   espada_donuts: { name: 'Espada de donuts +3', rarity: 'bueno', kind: 'arma', damage: 3, desc: 'Arma: +3 de daño. Huele a azúcar.' },
   amuleto_pies: { name: 'Amuleto de los pies de Carl', rarity: 'epico', kind: 'amuleto', maxHp: 10, desc: 'Amuleto: +10 de vida máxima. El Sistema lo adora.' },
   corona_patrocinador: { name: 'Corona de patrocinador', rarity: 'legendario', kind: 'amuleto', maxHp: 15, desc: 'Regalo del Sistema al llenar la audiencia. +15 de vida.' },
-  dynamite: { name: 'Dinamita goblin', rarity: 'bueno', kind: 'consumable', desc: 'Úsala junto a la sala oscura (E o Usar) para despertar a la Acaparadora.' },
+  dynamite: { name: 'Dinamita goblin', rarity: 'bueno', kind: 'consumable', desc: 'Úsala junto a la sala oscura ({E o Usar|botón dorado o Usar}) para despertar a la Acaparadora.' },
   estimulo_vapor: { name: 'Estímulo de vapor', rarity: 'bueno', kind: 'quest', desc: 'Botín de misión: entrégalo a Rory y Lorelai en el taller a cambio de la moto de carbón con sidecar.' },
   relicia_acaparadora: { name: 'Reliquia de la Acaparadora', rarity: 'epico', kind: 'amuleto', maxHp: 10, desc: 'Amuleto épico: +10 de vida máxima. Recuerdo de una persona real, no de un monstruo.' },
 };
@@ -161,9 +161,15 @@ try {
 // --- Estado ---
 const $ = (id) => document.getElementById(id);
 const container = $('game-container');
+// Textos con dos versiones, «{con teclado|con táctil}»: se elige según la
+// última entrada usada (clase «tactil» de <html>, ver index.html).
+function inputText(text) {
+  const touch = document.documentElement.classList.contains('tactil');
+  return text.replace(/\{([^{|}]*)\|([^{|}]*)\}/g, (_, keys, taps) => (touch ? taps : keys));
+}
 let toastTimer = 0;
 function toast(msg) {
-  $('toast').textContent = msg; $('toast').classList.add('show');
+  $('toast').textContent = inputText(msg); $('toast').classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2800);
 }
 function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
@@ -1090,7 +1096,7 @@ function useQuickItem() {
     if (!activeChar.down) activeChar.hp = Math.min(effectiveMaxHp(activeChar), activeChar.hp + 40);
     toast(`${activeChar.name} bebe una poción y recupera 40 de vida.`); addAudience(3, 'objeto');
   } else {
-    toast('No tienes galletas ni pociones. Pulsa Q para usarlas.');
+    toast('No tienes galletas ni pociones. {Pulsa Q|Toca 🍪} para usarlas.');
     return;
   }
   updateHUD(); renderInventory();
@@ -1375,7 +1381,7 @@ function renderInventory() {
     const small = document.createElement('small');
     small.style.color = RARITY_COLORS[def.rarity]; small.textContent = `(${def.rarity})`;
     h4.appendChild(small);
-    const desc = document.createElement('p'); desc.textContent = def.desc;
+    const desc = document.createElement('p'); desc.textContent = inputText(def.desc);
     const qty = document.createElement('p'); qty.textContent = `Cantidad: ${state.inventory[id]}`;
     const btn = document.createElement('button'); btn.type = 'button';
     if (def.kind === 'consumable') { btn.textContent = 'Usar'; btn.dataset.use = id; }
@@ -1404,12 +1410,19 @@ $('unequip-arma').addEventListener('click', () => unequip('arma'));
 $('unequip-amuleto').addEventListener('click', () => unequip('amuleto'));
 $('portrait-carl').addEventListener('click', () => setActive(carl));
 $('portrait-donut').addEventListener('click', () => setActive(donut));
-$('switch-btn').addEventListener('click', () => setActive(activeChar === carl ? donut : carl));
-$('attack-btn').addEventListener('click', () => tryAttack(activeChar));
-$('dodge-btn').addEventListener('click', () => tryDodge(activeChar, currentInput()));
-$('quick-btn').addEventListener('click', useQuickItem);
-$('moto-btn').addEventListener('click', toggleMoto);
-$('speedbump-btn').addEventListener('click', tryPlaceSpeedbump);
+// Con un dedo en el joystick el navegador no genera `click` para el segundo:
+// en táctil la acción sale de `touchend`. Su preventDefault evita además un
+// `click` posterior que caería sobre el diálogo recién abierto.
+function onTap(id, action) {
+  $(id).addEventListener('touchend', (event) => { event.preventDefault(); action(); });
+  $(id).addEventListener('click', action);
+}
+onTap('switch-btn', () => setActive(activeChar === carl ? donut : carl));
+onTap('attack-btn', () => tryAttack(activeChar));
+onTap('dodge-btn', () => tryDodge(activeChar, currentInput()));
+onTap('quick-btn', useQuickItem);
+onTap('interact-btn', interact);
+onTap('interact-prompt', interact);
 $('debug-toggle-btn').addEventListener('click', toggleDebugHud);
 
 // --- Diálogo ---
@@ -1426,7 +1439,7 @@ function startDialog(id, onEnd) {
 function renderDialogLine() {
   const line = dialogData.lines[dialogIndex];
   $('dialog-name').textContent = line.name;
-  $('dialog-text').textContent = line.text;
+  $('dialog-text').textContent = inputText(line.text);
   const dialogImage = $('dialog-image');
   if (line.image) {
     dialogImage.src = line.image;
@@ -1444,7 +1457,7 @@ function showDialogChoices() {
   const wrap = $('dialog-choices'); wrap.innerHTML = '';
   for (const choice of dialogData.choices) {
     const btn = document.createElement('button');
-    btn.type = 'button'; btn.textContent = choice.text;
+    btn.type = 'button'; btn.textContent = inputText(choice.text);
     btn.addEventListener('click', () => applyDialogChoice(choice));
     wrap.appendChild(btn);
   }
@@ -1662,7 +1675,7 @@ function buildMoto() {
   state.flags.motoBuilt = true;
   motoPos = { ...MOTO_HOME };
   motoGroup.visible = true;
-  toast('¡Rory y Lorelai han construido la moto de carbón con sidecar! Pulsa E junto a la moto para montar.');
+  toast('¡Rory y Lorelai han construido la moto de carbón con sidecar! {Pulsa E junto a la moto|Acércate a la moto y toca «🛵 Montar»} para montar.');
   addAudience(5, 'moto-construida');
   updateHUD(); renderInventory(); saveGame();
 }
@@ -1676,7 +1689,7 @@ function mountMoto() {
   carl.group.visible = false; donut.group.visible = false;
   setActive(carl);
   updateMotoVisual(); updateHUD();
-  toast('Carl conduce y Dónut va en el sidecar. Pulsa E para bajar.');
+  toast('Carl conduce y Dónut va en el sidecar. {Pulsa E|Toca «🛵 Bajar»} para bajar.');
 }
 function dismountMoto() {
   if (!mounted) return;
@@ -1690,40 +1703,47 @@ function dismountMoto() {
   toast('Habéis bajado de la moto de carbón.');
   saveGame();
 }
-function toggleMoto() { if (mounted) dismountMoto(); else mountMoto(); }
 let nearestNpc = null;
+// Acción disponible para el personaje activo, por orden de prioridad. La
+// comparten la tecla E, el botón táctil y el aviso: solo se decide aquí.
+function currentInteraction() {
+  if (isFrozen()) return null;
+  if (mounted) return { label: '🛵 Bajar', prompt: '{Presiona E para bajar|Bajar} de la moto', run: dismountMoto };
+  if (nearStair()) {
+    const [label, prompt] = state.flags.floor1Complete ? ['🏆 Resumen', '{Presiona E: ver|Ver} el resumen del piso 1']
+      : state.flags.ballPopped ? ['🪜 Bajar', '{Presiona E: bajar|Bajar} al plató de Odette']
+      : isStairUnlocked() ? ['🪜 Escalera', '{Presiona E: la|La} Bola de Jabalíes guarda el descenso']
+      : ['🪜 Escalera', '{Presiona E: escalera|Escalera} bloqueada (falta Meadow Lark y/o The Juicer)'];
+    return { label, prompt, run: tryEnterStair };
+  }
+  if (nearestSpeedbumpSpot) {
+    const here = speedbump.placed && Math.hypot(speedbump.x - nearestSpeedbumpSpot.x, speedbump.z - nearestSpeedbumpSpot.z) < 0.1;
+    return here ? { label: '🧱 Recoger', prompt: '{Presiona E para recoger|Recoger} el Speedbump', run: tryPlaceSpeedbump }
+      : { label: '🧱 Colocar', prompt: '{Presiona E para colocar|Colocar} el Speedbump aquí', run: tryPlaceSpeedbump };
+  }
+  if (nearestNpc) {
+    const paralyzed = FRANK_MAGGIE.includes(nearestNpc) && state.flags.frankMaggieParalyzed;
+    return { label: '💬 Hablar', prompt: `{Presiona E para hablar|Hablar} con ${nearestNpc.name}${paralyzed ? ' (paralizado por el Sistema)' : ''}`, run: talkToNearestNpc };
+  }
+  if (nearMoto()) return { label: '🛵 Montar', prompt: '{Presiona E para montar|Montar} en la moto de carbón', run: mountMoto };
+  if (canUseDynamiteHere()) return { label: '🧨 Dinamita', prompt: '{Presiona E para usar|Usar} la dinamita goblin y despertar a la Acaparadora', run: wakeHoarder };
+  return null;
+}
+function interact() { currentInteraction()?.run(); }
 function updateInteractPrompt() {
   nearestNpc = null;
   for (const npc of NPCS) {
     if (Math.hypot(activeChar.x - npc.x, activeChar.z - npc.z) <= 1.7) { nearestNpc = npc; break; }
   }
-  const motoNear = nearMoto();
-  const stairNear = nearStair();
-  const dynamitePrompt = canUseDynamiteHere();
   // Paso F (§12): Speedbump — nearestSpeedbump() vive más abajo (hoisted);
-  // updateSpeedbumpVisual() también. El botón solo se muestra en la arena
-  // con la Bola viva y sin ballPopped.
+  // updateSpeedbumpVisual() también.
   nearestSpeedbumpSpot = nearestSpeedbump();
   updateSpeedbumpVisual();
-  const speedbumpBtn = $('speedbump-btn');
-  if (speedbumpBtn) {
-    speedbumpBtn.hidden = !(state.started && state.currentZone === 'arena' && !state.flags.ballPopped && !!ballAlive()) || dialogOpen;
-    speedbumpBtn.textContent = speedbump.placed ? '🧱 Speedbump: mover' : '🧱 Speedbump';
-  }
-  const motoBtn = $('moto-btn');
-  if (motoBtn) {
-    motoBtn.hidden = !(mounted || motoNear) || dialogOpen || !state.started;
-    motoBtn.textContent = mounted ? '🛵 Bajar' : '🛵 Montar';
-    motoBtn.setAttribute('aria-label', mounted ? 'Bajar de la moto' : 'Montar en la moto de carbón');
-  }
-  $('interact-prompt').hidden = (!nearestNpc && !dynamitePrompt && !motoNear && !mounted && !stairNear && !nearestSpeedbumpSpot) || dialogOpen || !state.started;
-  if (stairNear && !mounted) $('interact-prompt').textContent = state.flags.floor1Complete ? 'Presiona E: ver el resumen del piso 1' : state.flags.ballPopped ? 'Presiona E: bajar al plató de Odette' : isStairUnlocked() ? 'Presiona E: la Bola de Jabalíes guarda el descenso' : 'Presiona E: escalera bloqueada (falta Meadow Lark y/o The Juicer)';
-  else if (nearestSpeedbumpSpot && !mounted) $('interact-prompt').textContent = (speedbump.placed && Math.hypot(speedbump.x - nearestSpeedbumpSpot.x, speedbump.z - nearestSpeedbumpSpot.z) < 0.1) ? 'Presiona E para recoger el Speedbump' : 'Presiona E para colocar el Speedbump aquí';
-  else if (mounted) $('interact-prompt').textContent = 'Presiona E para bajar de la moto';
-  else if (nearestNpc && (nearestNpc.id === 'frank' || nearestNpc.id === 'maggie') && state.flags.frankMaggieParalyzed) $('interact-prompt').textContent = `Presiona E para hablar con ${nearestNpc.name} (paralizado por el Sistema)`;
-  else if (nearestNpc) $('interact-prompt').textContent = `Presiona E para hablar con ${nearestNpc.name}`;
-  else if (motoNear) $('interact-prompt').textContent = 'Presiona E para montar en la moto de carbón';
-  else if (dynamitePrompt) $('interact-prompt').textContent = 'Presiona E para usar la dinamita goblin y despertar a la Acaparadora';
+  const action = currentInteraction();
+  $('interact-btn').hidden = $('interact-prompt').hidden = !action;
+  if (!action) return;
+  $('interact-btn').textContent = action.label;
+  $('interact-prompt').textContent = inputText(action.prompt);
 }
 function nearHoarderDoor() { return Math.hypot(activeChar.x - 7, activeChar.z - 6.5) <= 2.2; }
 function canUseDynamiteHere() {
@@ -2621,7 +2641,7 @@ window.addEventListener('keydown', (event) => {
   }
   if (event.code === 'Tab') { event.preventDefault(); setActive(activeChar === carl ? donut : carl); return; }
   if (event.code === 'Space') { event.preventDefault(); tryDodge(activeChar, currentInput()); return; }
-  if (event.code === 'KeyE') { if (mounted) dismountMoto(); else if (nearStair()) tryEnterStair(); else if (nearestSpeedbumpSpot) tryPlaceSpeedbump(); else if (nearestNpc) talkToNearestNpc(); else if (nearMoto()) mountMoto(); else if (canUseDynamiteHere()) wakeHoarder(); return; }
+  if (event.code === 'KeyE') { interact(); return; }
   if (event.code === 'KeyI') { if ($('inventory-overlay').hidden) openInventory(); else closeInventory(); return; }
   if (event.code === 'KeyQ') { useQuickItem(); return; }
   if (event.code === 'KeyJ' || event.code === 'KeyF') { tryAttack(activeChar); return; }
@@ -3255,8 +3275,8 @@ function animate() {
     updateProjectiles(dt);
     updateSparks(dt);
     detectZone();
-    updateInteractPrompt();
   }
+  updateInteractPrompt(); // también en pausa o diálogo, para ocultarlo
   updateCamera(dt);
   updateWalls();
   updateDebugHud();

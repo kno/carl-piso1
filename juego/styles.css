@@ -76,6 +76,9 @@ body { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; ove
   display: block; width: 100%; height: auto; border: 2px solid var(--panel-border);
   border-radius: 8px; background: #0a120c;
 }
+/* El lienzo llena la caja en móvil: debe dejar arrastrarla, con «Cerrar» siempre a la vista. */
+#map-box #full-map-canvas { touch-action: pan-y; }
+#map-close-btn { position: sticky; bottom: 0; }
 #map-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 8px; padding: 0; list-style: none; font-size: 13px; font-weight: 700; }
 #map-legend li { display: flex; align-items: center; gap: 6px; }
 .legend-swatch { width: 16px; height: 12px; border: 1px solid rgba(255,255,255,.5); border-radius: 2px; flex: 0 0 auto; }
@@ -128,8 +131,11 @@ body { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; ove
 #switch-btn { width: 60px; height: 60px; font-size: 12px; }
 #dodge-btn { width: 64px; height: 64px; font-size: 12px; }
 #attack-btn { width: 88px; height: 88px; font-size: 15px; border-color: var(--gold); }
-#moto-btn { width: auto; min-width: 88px; padding: 0 16px; border-radius: 999px; font-size: 13px; border-color: var(--gold); }
-#speedbump-btn { width: auto; min-width: 88px; padding: 0 16px; border-radius: 999px; font-size: 13px; border-color: var(--gold); }
+/* Encima de la fila: al aparecer no desplaza los demás botones. */
+#actions #interact-btn {
+  position: absolute; right: 0; bottom: calc(100% + 10px); height: 52px; padding: 0 20px; border-radius: 999px;
+  border-color: var(--gold-bright); background: var(--gold); color: #111; font-size: 16px; white-space: nowrap;
+}
 #joystick {
   position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%;
   border: 2px solid rgba(212,175,55,.7); background: rgba(10,26,16,.35); display: none; z-index: 4; pointer-events: none;
@@ -188,7 +194,10 @@ body { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; ove
 #interact-prompt {
   position: absolute; bottom: calc(118px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); padding: 8px 16px;
   background: var(--panel); border: 1px solid var(--gold); border-radius: 8px; z-index: 6;
+  color: var(--text); font: inherit; cursor: pointer; touch-action: manipulation;
 }
+/* En táctil, solo en la mitad derecha: la izquierda es del joystick. */
+.tactil #interact-prompt { left: calc(50% + 8px); transform: none; max-width: calc(50vw - 200px); min-height: 48px; }
 #damage-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 6; }
 .damage-number {
   position: absolute; transform: translate(-50%,-50%); font-size: 20px; font-weight: 900; color: #ffd94d;
@@ -200,7 +209,7 @@ body { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; ove
   display: none; position: absolute; inset: 0; align-items: center; justify-content: center; padding: 24px;
   background: rgba(6,14,9,.85); font-size: 20px; font-weight: 800; text-align: center; color: var(--gold-bright); z-index: 20;
 }
-@media (orientation: portrait) { #rotate-notice { display: flex; } }
+@media (orientation: portrait) { #rotate-notice { display: flex; } .tactil #interact-prompt { display: none; } }
 /* Overlays */
 #title-screen, #pause-overlay, #dialog-overlay, #inventory-overlay {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 15;
@@ -249,6 +258,9 @@ body { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; ove
 #cdn-error { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: calc(24px + env(safe-area-inset-top, 0px)) calc(24px + env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) calc(24px + env(safe-area-inset-left, 0px)); background: var(--green-dark); z-index: 30; }
 #cdn-error[hidden] { display: none; }
 [hidden] { display: none !important; }
+/* Indicaciones según la entrada en uso (clase «tactil» en <html>). */
+.tactil .solo-teclado, html:not(.tactil) .solo-tactil { display: none; }
+.tactil #quick-btn, .tactil #switch-btn { font-size: 20px; }
 @media (max-width: 640px) {
   .portrait { width: 68px; min-height: 96px; } .portrait img { width: 56px; height: 56px; }
   #inventory-main { grid-template-columns: 1fr; }
@@ -286,11 +298,13 @@ body { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; ove
   #joystick { width: clamp(88px, 24vmin, 110px); height: clamp(88px, 24vmin, 110px); margin: 0; transform: translate(-50%, -50%); }
   #joystick-knob { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
   #interact-prompt { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); padding: 6px 12px; font-size: 13px; }
+  .tactil #interact-prompt { max-width: calc(50vw - 170px); }
   #glb-status, #glb-error { left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); max-width: min(280px, 40vw); padding: 6px 10px; font-size: 11px; }
   #title-screen h1 { font-size: clamp(24px, 8vh, 40px); }
   #title-screen button { min-height: 48px; padding: 8px 14px; min-width: min(240px, 80vw); }
   .title-hint { font-size: 12px; }
   #dialog-box { width: min(720px, 96vw); margin-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); padding: 12px 14px 10px; }
+  #dialog-box { max-height: calc(100dvh - 44px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow: auto; }
   #dialog-text { font-size: 15px; min-height: 2.5em; }
   #inventory-box, .pause-box { padding: 12px; max-height: 88vh; max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
   #rotate-notice { font-size: 18px; }

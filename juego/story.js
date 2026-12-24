@@ -3,6 +3,9 @@
 // Datos estáticos, sin llamadas de red. El motor (juego/game.js) los
 // interpreta con el esquema de abajo; no hace falta lógica nueva.
 //
+// Un texto puede llevar dos versiones, «{con teclado|con táctil}»; game.js
+// muestra la que corresponde a la entrada en uso (ver inputText).
+//
 // Efectos admitidos en una elección (los interpreta game.js):
 //   setFlag:   nombre de flag a marcar (flags[nombre] = true)
 //   giveItem:  id de catálogo a entregar (ver ITEMS en game.js)
@@ -71,7 +74,7 @@ const GUILD_DIALOG = {
     { name: 'Mordecai', text: 'Soy Mordecai. Llevo décadas viendo humanos entrar y salir, y casi ninguno vuelve por el mismo agujero.' },
     { name: 'Mordecai', text: 'Hay pisos: el 1 es el tuyo y cada piso tiene un jefe. Subes por la escalera del jefe, no por escaleras normales.' },
     { name: 'Mordecai', text: 'Del jefe solo puedo decir lo que ya has visto: una bola, unos jabalíes y mucha mala baba. Por reglamento, nada más.' },
-    { name: 'Mordecai', text: 'Clases: tú eres el tanque, cuerpo a cuerpo con tu bate de aluminio «Joya». Dónut es la gata: de momento solo garra cuerpo a cuerpo, pero con la galleta de mascota se convertirá en la princesa hechicera con misiles. Tab para cambiar y Q para su galleta.' },
+    { name: 'Mordecai', text: 'Clases: tú eres el tanque, cuerpo a cuerpo con tu bate de aluminio «Joya». Dónut es la gata: de momento solo garra cuerpo a cuerpo, pero con la galleta de mascota se convertirá en la princesa hechicera con misiles. {Tab para cambiar y Q|Toca ⇄ para cambiar y 🍪} para su galleta.' },
     { name: 'Mordecai', text: 'El medidor de audiencia sube con jugadas variadas: matar, subir de nivel, hablar, esquivar. Al 100, el Sistema regala botín.' },
     { name: 'Mordecai', text: 'Y sí, hay un atributo llamado Pies. Nadie sabe por qué. El Sistema lo fijó y nadie se atreve a preguntar.' },
     { name: 'Mordecai', text: 'Cada piso se derrumba al acabar su cuenta atrás. El primero dura cinco días.' },
@@ -83,7 +86,7 @@ const GUILD_DIALOG = {
         { name: 'Mordecai', text: 'Bien. Que lo veas, lo derribes y vuelvas a contar. El Dozer ya está en el pasillo.' },
         { name: 'Dónut', text: 'Miau.' },
         { name: 'Carl', text: 'Dónut solo maulló. Eso pesa más que yo y huele a problema.' },
-        { name: 'Mordecai', text: 'Recuerda: esquiva con Espacio y no te calles si ves algo raro. Suerte.' },
+        { name: 'Mordecai', text: 'Recuerda: esquiva con {Espacio|💨} y no te calles si ves algo raro. Suerte.' },
       ] },
     { text: 'Prefiero pasar sin cacería. Solo quiero seguir.', setFlag: 'dozerHuntDeclined', audience: 2,
       response: [
@@ -146,7 +149,7 @@ const LORELAI_DIALOG = {
   lines: [
     { name: 'Lorelai', text: 'Yo soy Lorelai. Si algo huele a pólvora, aléjate y mira antes de esquivar.' },
     { name: 'Carl', text: '¿Y si el explosivo ya está en marcha?' },
-    { name: 'Lorelai', text: 'Parpadea en rojo antes de explotar. Espacio es tu invencibilidad, úsala como una profesional… o como un humano con prisa.' },
+    { name: 'Lorelai', text: 'Parpadea en rojo antes de explotar. {Espacio|El botón 💨} es tu invencibilidad, úsala como una profesional… o como un humano con prisa.' },
   ],
   choices: [
     { text: '¿Qué me dices de tu familia?', setFlag: 'lorelaiFamily', audience: 3,
@@ -210,11 +213,11 @@ const MOTO_NO_ITEM_DIALOG = {
 const MOTO_DONE_DIALOG = {
   lines: [
     { name: 'Dónut', text: 'La moto ya está lista, Rory, Lorelai. Huele a carbón, a aceite y a buena idea.' },
-    { name: 'Rory', text: 'Pulsa E junto a la moto y Carl conduce. Tú, Dónut, en el sidecar: así va todo el equipo.' },
-    { name: 'Lorelai', text: 'Y pulsa E otra vez para bajar. No quiero una princesa desmontando a toda velocidad.' },
+    { name: 'Rory', text: '{Pulsa E junto a la moto|Acércate a la moto, toca «🛵 Montar»} y Carl conduce. Tú, Dónut, en el sidecar: así va todo el equipo.' },
+    { name: 'Lorelai', text: 'Y {pulsa E otra vez|toca «🛵 Bajar»} para bajar. No quiero una princesa desmontando a toda velocidad.' },
   ],
   choices: [
-    { text: 'Entendido: E para montar y E para bajar.', setFlag: 'motoRideKnown', audience: 2,
+    { text: 'Entendido: {E para montar y E para bajar|un toque para montar y otro para bajar}.', setFlag: 'motoRideKnown', audience: 2,
       response: [
         { name: 'Carl', text: 'Motor de carbón, sidecar y Dónut. Esto ya no es ir andando.' },
       ] },
@@ -255,7 +258,7 @@ const PEDRO_DIALOG = {
   lines: [
     { name: 'Pedro', text: '¿Has probado la galleta para mascotas? A Dónut le encanta y no pide el menú.' },
     { name: 'Carl', text: '¿Galletas para mascotas? Suena a trampa del Sistema.' },
-    { name: 'Pedro', text: 'No, es de verdad. Pulsa Q para dársela. Y dime, ¿qué tal el taller?' },
+    { name: 'Pedro', text: 'No, es de verdad. {Pulsa Q|Toca 🍪} para dársela. Y dime, ¿qué tal el taller?' },
   ],
   choices: [
     { text: 'Salimos con un acuerdo y un paso de goblins.', setFlag: 'cafeWorkshopNegotiated', giveItem: 'galleta_mascota', audience: 4,
