@@ -30,16 +30,10 @@ body { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; ove
   width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0;
   display: flex; align-items: center; justify-content: center;
   font-size: 20px; line-height: 1; border: 2px solid var(--panel-border); border-radius: 10px;
-  background: var(--panel); color: var(--text); cursor: pointer; z-index: 25; touch-action: manipulation;
+  background: var(--panel); color: var(--text); cursor: pointer; touch-action: manipulation;
+  z-index: 12; /* sobre el título (10) y bajo los diálogos (15) */
 }
 #fullscreen-btn:active { transform: scale(.94); }
-#debug-toggle-btn {
-  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 60px); right: calc(env(safe-area-inset-right, 0px) + 8px);
-  min-width: 44px; min-height: 32px; padding: 4px 8px; font-size: 11px; font-weight: 800;
-  border: 2px solid var(--panel-border); border-radius: 8px; background: var(--panel); color: var(--text);
-  cursor: pointer; z-index: 25; touch-action: manipulation;
-}
-#debug-toggle-btn:active { transform: scale(.94); }
 #debug-hud {
   position: absolute; left: calc(env(safe-area-inset-left, 0px) + 14px); bottom: calc(env(safe-area-inset-bottom, 0px) + 70px);
   padding: 8px 12px; border-radius: 8px; background: rgba(10, 26, 16, 0.92); border: 1px solid var(--gold);
@@ -47,9 +41,9 @@ body { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; ove
   pointer-events: none; max-width: min(90vw, 480px); white-space: pre-wrap;
 }
 #debug-hud[hidden] { display: none; }
-/* Minimapa: esquina superior derecha, bajo los botones ⛶/dbg */
+/* Minimapa: esquina superior derecha, bajo el botón ⛶ */
 #minimap-wrap {
-  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 112px); right: calc(env(safe-area-inset-right, 0px) + 8px);
+  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 66px); right: calc(env(safe-area-inset-right, 0px) + 8px);
   width: 140px; z-index: 6; pointer-events: none;
 }
 #minimap-label {
@@ -145,32 +139,30 @@ body { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; ove
   position: absolute; width: 52px; height: 52px; left: 50%; top: 50%; margin: -26px 0 0 -26px;
   border-radius: 50%; background: rgba(212,175,55,.75); border: 2px solid var(--gold-bright);
 }
-#toast {
-  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 140px); left: 50%; transform: translateX(-50%);
-  max-width: min(90vw, 560px); padding: 10px 18px; border-radius: 10px; background: rgba(10,26,16,.92);
-  border: 1px solid var(--gold); color: var(--gold-bright); font-weight: 700; text-align: center;
-  opacity: 0; pointer-events: none; transition: opacity .2s ease-out; z-index: 8;
+/* Columna central, entre los retratos y el minimapa: rótulos y, debajo, avisos.
+   Sin z-index propio: el de cada hijo cuenta frente a los paneles. */
+#hud-center {
+  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 72px); left: 190px; right: 190px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; pointer-events: none;
 }
-#toast.show { opacity: 1; }
-#zone-label {
-  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 150px); left: 50%; transform: translateX(-50%); color: var(--gold-bright);
-  font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .85; pointer-events: none; z-index: 4; text-shadow: 0 2px 6px #000;
+#hud-center > * { z-index: 4; text-shadow: 0 2px 6px #000; }
+#hud-center > #toast { z-index: 18; display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 6px; text-shadow: none; }
+#toast > div {
+  max-width: 560px; padding: 8px 18px; border-radius: 10px; background: rgba(10,26,16,.92);
+  border: 1px solid var(--gold); color: var(--gold-bright); font-weight: 700; animation: toast-in .2s ease-out;
 }
-#countdown-label, #survivors-label {
-  position: absolute; left: 50%; transform: translateX(-50%); color: var(--text);
-  font-weight: 700; opacity: .9; pointer-events: none; z-index: 4; text-shadow: 0 2px 6px #000;
+@keyframes toast-in { from { opacity: 0; } }
+/* En el título y en el inventario, arriba del todo y por encima del panel. */
+#game-container:has(#title-screen:not([hidden]), #inventory-overlay:not([hidden])) #toast {
+  position: fixed; top: calc(env(safe-area-inset-top, 0px) + 6px); left: 60px; right: 60px; margin: 0;
 }
-#countdown-label { top: calc(env(safe-area-inset-top, 0px) + 178px); color: var(--gold-bright); }
-#survivors-label { top: calc(env(safe-area-inset-top, 0px) + 200px); }
-#evacuation-label {
-  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 222px); left: 50%; transform: translateX(-50%);
-  color: var(--gold-bright); font-weight: 800; pointer-events: none; z-index: 4; text-shadow: 0 2px 6px #000;
-  white-space: nowrap; max-width: 92vw;
-}
+#zone-label { color: var(--gold-bright); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
+#countdown-label, #survivors-label { color: var(--text); font-weight: 700; opacity: .9; }
+#countdown-label { color: var(--gold-bright); }
+#evacuation-label { color: var(--gold-bright); font-weight: 800; }
 #studio-label {
-  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 244px); left: 50%; transform: translateX(-50%);
   padding: 6px 14px; border-radius: 999px; background: rgba(59, 7, 100, 0.92); border: 2px solid #ff4da6;
-  color: #ffd7ec; font-weight: 900; letter-spacing: .06em; white-space: nowrap; z-index: 6; pointer-events: none;
+  color: #ffd7ec; font-weight: 900; letter-spacing: .06em; white-space: nowrap;
 }
 #ending-overlay {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 17;
@@ -209,13 +201,13 @@ body { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; ove
   display: none; position: absolute; inset: 0; align-items: center; justify-content: center; padding: 24px;
   background: rgba(6,14,9,.85); font-size: 20px; font-weight: 800; text-align: center; color: var(--gold-bright); z-index: 20;
 }
-@media (orientation: portrait) { #rotate-notice { display: flex; } .tactil #interact-prompt { display: none; } }
+@media (orientation: portrait) { #rotate-notice { display: flex; } #fullscreen-btn { z-index: 25; } .tactil #interact-prompt { display: none; } }
 /* Overlays */
 #title-screen, #pause-overlay, #dialog-overlay, #inventory-overlay {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 15;
   padding: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
 }
-#title-screen { flex-direction: column; gap: 10px; background: rgba(6,14,9,.78); text-align: center; }
+#title-screen { flex-direction: column; gap: 10px; background: var(--green-dark); text-align: center; z-index: 10; }
 #title-screen h1 { margin: 0; color: var(--gold-bright); font-size: clamp(28px, 6vw, 54px); text-shadow: 0 4px 18px #000; }
 .subtitle { color: var(--gold); font-weight: 800; margin: 0; }
 .title-note, .title-hint { max-width: 560px; margin: 0; }
@@ -283,13 +275,15 @@ body { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; ove
   .audience-bar { width: clamp(56px, 12vw, 88px); }
   #system-buttons { gap: 6px; flex: 0 0 auto; }
   #system-buttons button { min-height: 44px; padding: 6px 10px; font-size: 12px; }
-  /* Cuenta atrás y supervivientes: una fila condensada bajo la barra superior. */
-  #countdown-label, #survivors-label { top: calc(env(safe-area-inset-top, 0px) + 92px); font-size: 11px; white-space: nowrap; max-width: 46vw; }
-  #evacuation-label { top: calc(env(safe-area-inset-top, 0px) + 114px); font-size: 11px; }
-  #countdown-label { left: calc(env(safe-area-inset-left, 0px) + 8px); transform: none; }
-  #survivors-label { left: auto; right: calc(env(safe-area-inset-right, 0px) + 8px); transform: none; }
-  #zone-label { top: calc(env(safe-area-inset-top, 0px) + 114px); font-size: 12px; }
-  #toast { top: calc(env(safe-area-inset-top, 0px) + 114px); padding: 6px 12px; font-size: 12px; max-width: min(92vw, 480px); }
+  /* Zona, cuenta atrás y supervivientes: una fila condensada bajo la barra superior. */
+  #hud-center {
+    top: calc(env(safe-area-inset-top, 0px) + 88px); left: calc(env(safe-area-inset-left, 0px) + 138px); right: calc(env(safe-area-inset-right, 0px) + 122px);
+    flex-flow: row wrap; justify-content: center; gap: 2px 12px; font-size: 11px;
+  }
+  #zone-label { font-size: 12px; }
+  #evacuation-label, #hud-center > #toast { flex-basis: 100%; }
+  #hud-center > #toast { gap: 4px; margin-top: 2px; }
+  #toast > div { padding: 5px 12px; font-size: 12px; }
   #actions { right: calc(10px + env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); gap: 8px; }
   #quick-btn { width: clamp(44px, 9vmin, 52px); height: clamp(44px, 9vmin, 52px); min-width: 44px; min-height: 44px; font-size: 11px; }
   #switch-btn { width: clamp(48px, 10vmin, 56px); height: clamp(48px, 10vmin, 56px); min-width: 48px; min-height: 48px; font-size: 11px; }
@@ -309,7 +303,7 @@ body { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; ove
   #inventory-box, .pause-box { padding: 12px; max-height: 88vh; max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
   #rotate-notice { font-size: 18px; }
   /* Pantallas bajas/estrechas: minimapa más pequeño para no tapar la acción. */
-  #minimap-wrap { width: 104px; top: calc(env(safe-area-inset-top, 0px) + 108px); }
+  #minimap-wrap { width: 104px; top: calc(env(safe-area-inset-top, 0px) + 92px); }
   #minimap-label { font-size: 10px; }
   #map-box { padding: 12px; max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
 }

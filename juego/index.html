@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Dungeon Crawler Carl — Fase 3: Primera mitad</title>
-<link rel="stylesheet" href="styles.css?v=20261224e">
+<title>Dungeon Crawler Carl — Piso 1</title>
+<link rel="stylesheet" href="styles.css?v=20261224g">
 <script>
   // Clase «tactil»: indicaciones táctiles en vez de teclas. Parte del puntero
   // principal y sigue a la última entrada usada (portátil táctil, tableta con teclado).
@@ -57,12 +57,15 @@
     </div>
   </header>
 
-  <div id="zone-label" aria-hidden="true"></div>
-  <div id="countdown-label" aria-hidden="true">Día 1 de 5</div>
-  <div id="survivors-label" aria-hidden="true">Supervivientes: 5,214</div>
-  <div id="evacuation-label" aria-hidden="true" hidden>🚶 Evacuación Meadow Lark: 0 / 10 residentes</div>
-  <div id="studio-label" aria-hidden="true" hidden>🎬 EN DIRECTO · Plató de Odette</div>
-  <div id="toast" role="status" aria-live="polite"></div>
+  <!-- Columna central: los avisos (#toast) van debajo de los rótulos, sin taparlos -->
+  <div id="hud-center">
+    <div id="zone-label" aria-hidden="true"></div>
+    <div id="countdown-label" aria-hidden="true">Día 1 de 5</div>
+    <div id="survivors-label" aria-hidden="true">Supervivientes: 5,214</div>
+    <div id="evacuation-label" aria-hidden="true" hidden>🚶 Evacuación Meadow Lark: 0 / 10 residentes</div>
+    <div id="studio-label" aria-hidden="true" hidden>🎬 EN DIRECTO · Plató de Odette</div>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </div>
   <p id="glb-status" role="status" aria-live="polite">Cargando modelo 3D de la Acaparadora…</p>
   <div id="glb-error" role="alert" hidden>
     <strong>No se pudo cargar un modelo 3D.</strong>
@@ -71,7 +74,6 @@
   <button type="button" id="interact-prompt" hidden></button>
 
   <button type="button" id="fullscreen-btn" aria-label="Pantalla completa" aria-pressed="false" title="Pantalla completa">⛶</button>
-  <button type="button" id="debug-toggle-btn" aria-label="Mostrar depuración de animación" aria-pressed="false" title="Depuración de animación (P)">dbg</button>
   <div id="debug-hud" hidden></div>
 
   <!-- Minimapa (esquina superior derecha): solo zonas visitadas -->
@@ -94,8 +96,8 @@
   <!-- Pantalla de título -->
   <div id="title-screen">
     <h1>Dungeon Crawler Carl</h1>
-    <p class="subtitle">Fase 3 · Primera mitad del piso 1</p>
-    <p class="title-note">Desde la Transformación hasta el refugio de Meadow Lark.</p>
+    <p class="subtitle">Piso 1</p>
+    <p class="title-note">Desde la Transformación hasta la escalera al piso 2.</p>
     <button type="button" id="new-game-btn">▶ Nueva partida</button>
     <button type="button" id="continue-btn" hidden>↻ Continuar</button>
     <p class="title-hint solo-tactil">Arrastra en la mitad izquierda para moverte · ⚔ ataca · 💨 esquiva · ⇄ cambia · 🍪 objeto rápido · El botón dorado habla, monta la moto o coloca el Speedbump · Pellizca para el zoom</p>
@@ -256,6 +258,6 @@
     });
   })();
 </script>
-<script type="module" src="game.js?v=20261224e"></script>
+<script type="module" src="game.js?v=20261224g"></script>
 </body>
 </html>

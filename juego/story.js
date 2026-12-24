@@ -1,4 +1,4 @@
-// Dungeon Crawler Carl — Fase 3, T2.
+// Dungeon Crawler Carl — piso 1.
 // Contenido completo de diálogos y escenas en español de España.
 // Datos estáticos, sin llamadas de red. El motor (juego/game.js) los
 // interpreta con el esquema de abajo; no hace falta lógica nueva.
@@ -13,8 +13,7 @@
 //   heal:      curar a todos los personajes
 //   spawnDozer: genera al Murder Dozer élite en el pasillo (una vez)
 // El motor no puede: elegir un diálogo según un flag guardado, ni
-// lanzar toasts desde un diálogo. Los casos afectados se señalan en
-// el informe de T2; aquí el contenido es compatible con ambos caminos.
+// lanzar toasts desde un diálogo.
 
 const TRANSFORMACION_DIALOG = {
   lines: [
@@ -93,6 +92,23 @@ const GUILD_DIALOG = {
         { name: 'Mordecai', text: 'Como quieras. El Dozer seguirá ahí, esperándote en el pasillo.' },
         { name: 'Carl', text: 'Vale. Lo derribo cuando me dé la gana, no cuando me manden.' },
         { name: 'Mordecai', text: 'Eso también es una forma de cazar. Cuando cambies de idea, la puerta está abierta.' },
+      ] },
+  ],
+};
+
+// Tras rechazar la cacería: Mordecai la mantiene abierta mientras el Dozer viva.
+const GUILD_HUNT_OFFER_DIALOG = {
+  lines: [
+    { name: 'Mordecai', text: '¿Has cambiado de idea? El Dozer sigue en el pasillo y la cacería, abierta.' },
+  ],
+  choices: [
+    { text: 'Me apunto a la cacería del Murder Dozer.', setFlag: 'guildTalked', audience: 5, spawnDozer: true,
+      response: [
+        { name: 'Mordecai', text: 'Sabía que volverías. Derríbalo y vuelve a contarlo.' },
+      ] },
+    { text: 'Todavía no.',
+      response: [
+        { name: 'Mordecai', text: 'Sin prisa. El Dozer no se va a ninguna parte, y yo tampoco.' },
       ] },
   ],
 };
@@ -285,7 +301,7 @@ const IMANI_DIALOG = {
     { name: 'Imani C.', text: 'Porque los tiempos son reales, Carl. El piso no espera y Meadow Lark no puede quedarse atrapada arriba.' },
     { name: 'Imani C.', text: 'Yolanda cubre la retirada. Ella y su arco son la última pared de este lugar.' },
     { name: 'Carl', text: '¿Y qué hacemos ahora? ¿Decidimos algo?' },
-    { name: 'Imani C.', text: 'La decisión se tomará en la Fase 4. Hoy solo toca conocer a la gente, guardar y descansar.' },
+    { name: 'Imani C.', text: 'Ya está decidido: nadie se queda atrás. El camino es la escalera, y hay jefes que la guardan. Descansa antes de ir a por ellos.' },
   ],
   choices: [
     { text: '¿Me curas antes de quedarme?', setFlag: 'imaniHealed', heal: true, audience: 4,
@@ -349,7 +365,7 @@ const YOLANDA_DIALOG = {
       ] },
     { text: '¿Y si hay que decidir algo?', setFlag: 'yolandaDecision',
       response: [
-        { name: 'Yolanda', text: 'Eso se decide en la Fase 4. Hoy, descansa y deja el arco en paz.' },
+        { name: 'Yolanda', text: 'Eso es cosa de Imani: habla con ella. Yo pongo las flechas.' },
       ] },
   ],
 };
@@ -506,15 +522,15 @@ const JACK_DIALOG = {
   lines: [
     { name: 'Jack', text: 'Soy Jack. Recibo a los nuevos, guardo las llaves y digo la frase aburrida: aquí se guarda.' },
     { name: 'Carl', text: '¿Y eso qué significa para mí?' },
-    { name: 'Jack', text: 'Que esta es la primera mitad del piso 1. Has llegado al refugio y la Fase 4 continúa aquí.' },
+    { name: 'Jack', text: 'Que has llegado al refugio de Meadow Lark y lo que llevas hecho no se pierde.' },
     { name: 'Jack', text: 'Descansa, guarda tu partida y vuelve cuando quieras. El Sistema ya te ha visto los pies.' },
   ],
   choices: [
-    { text: 'Primera mitad completada. Guardo y descanso.', setFlag: 'phase3Complete', heal: true, audience: 5,
+    { text: 'Entonces guardo y descanso.', setFlag: 'phase3Complete', heal: true, audience: 5,
       response: [
-        { name: 'Jack', text: 'Primera mitad del piso 1 completada — la Fase 4 continúa aquí.' },
+        { name: 'Jack', text: 'Hecho. Y si dudas qué toca ahora, pregunta a Imani: aquí manda ella.' },
         { name: 'Carl', text: 'No me jodas, Dónut. Llevo el día entero y solo hemos llegado al refugio.' },
-        { name: 'Dónut', text: 'Guardaespaldas real: la próxima mitad es tuya. Descansa primero.' },
+        { name: 'Dónut', text: 'Guardaespaldas real: el próximo tramo es tuyo. Descansa primero.' },
       ] },
     { text: '¿Y si sigo explorando?', setFlag: 'jackExplore',
       response: [
@@ -708,6 +724,7 @@ export const DIALOGS = {
   gremio: GUILD_DIALOG,
   guild_mordecai: GUILD_DIALOG,
   guild_mordecai_again: GUILD_AGAIN_DIALOG,
+  guild_hunt_offer: GUILD_HUNT_OFFER_DIALOG,
   guild_loot: GUILD_LOOT_DIALOG,
   // --- Taller goblin ---
   taller: RORY_DIALOG,
@@ -764,7 +781,7 @@ export const DIALOGS = {
   fame: FAME_DIALOG,
 };
 
-// Escenas de la primera mitad. Cada una referencia diálogos de DIALOGS
+// Escenas del piso 1. Cada una referencia diálogos de DIALOGS
 // y la zona donde se dispara. Las escenas de entrada y gremio se
 // reproducen por el motor al matar el primer goblin y al hablar con
 // Mordecai; el resto, al pulsar E junto al NPC indicado.
@@ -782,7 +799,7 @@ export const SCENES = {
   gremio: {
     zone: 'gremio',
     title: 'Gremio Tutorial con Mordecai y la cacería del Murder Dozer',
-    dialogs: ['gremio', 'guild_mordecai_again', 'guild_loot'],
+    dialogs: ['gremio', 'guild_mordecai_again', 'guild_hunt_offer', 'guild_loot'],
   },
   taller: {
     zone: 'taller',

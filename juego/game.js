@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DIALOGS, SCENES } from './story.js?v=20261224e';
+import { DIALOGS, SCENES } from './story.js?v=20261224g';
 // map.js se pide siempre sin caché: al sustituirlo por uno exportado basta con
 // recargar. Uno antiguo, sin ELEMENTS ni SPAWNS, vale con listas vacías.
 const { ZONES, DOORS, ELEMENTS = [], SPAWNS = [] } = await import(`./map.js?t=${Date.now()}`);
 
-// Fase 3 / T1: motor reutilizado de Fase 2 + mapa multi-zona, diálogo,
-// inventario, XP, audiencia y guardado. Contenido de T2: placeholders en story.js.
+// Motor del piso 1: mapa multi-zona, diálogo, inventario, XP, audiencia y
+// guardado. Los diálogos están en story.js.
 
 // --- Constantes ---
 const SAVE_KEY = 'dcc-juego-save-v1';
@@ -99,7 +99,7 @@ const DOOR_RECTS = buildDoorRects();
 const RARITY_COLORS = { comun: '#9aa0a6', bueno: '#37c26a', excelente: '#4da3ff', epico: '#b45cff', legendario: '#f0a832' };
 const ITEMS = {
   galleta_mascota: { name: 'Galleta para mascotas', rarity: 'comun', kind: 'consumable', desc: 'Cura 30 a Dónut. Con {Q|🍪}.' },
-  pocion: { name: 'Poción de Carl', rarity: 'bueno', kind: 'consumable', desc: 'Cura 40 al personaje activo. Con {Q|🍪}.' },
+  pocion: { name: 'Poción de Carl', rarity: 'bueno', kind: 'consumable', desc: 'Cura 40 al personaje activo. Con {Q|🍪}, a quien más lo necesite.' },
   cuchillo_cumpleanos: { name: 'Cuchillo de cumpleaños +1', rarity: 'comun', kind: 'arma', damage: 1, desc: 'Arma: +1 de daño.' },
   backstabby: { name: 'Backstabby el cuchillo traidor +2', rarity: 'excelente', kind: 'arma', damage: 2, desc: 'Arma: +2 de daño. Traiciona a quien sea.' },
   espada_donuts: { name: 'Espada de donuts +3', rarity: 'bueno', kind: 'arma', damage: 3, desc: 'Arma: +3 de daño. Huele a azúcar.' },
@@ -167,11 +167,32 @@ function inputText(text) {
   const touch = document.documentElement.classList.contains('tactil');
   return text.replace(/\{([^{|}]*)\|([^{|}]*)\}/g, (_, keys, taps) => (touch ? taps : keys));
 }
-let toastTimer = 0;
-function toast(msg) {
-  $('toast').textContent = inputText(msg); $('toast').classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2800);
+// Avisos: hasta tres a la vez (dos en pantallas bajas, para no llegar a los
+// botones táctiles), cada uno con su tiempo; el resto espera turno. Uno del mismo `topic` (por defecto, el mismo texto) sustituye al
+// anterior en su sitio: así no se acumulan repeticiones ni avisos superados.
+const lowScreen = matchMedia('(max-height: 500px)');
+const TOAST_SECONDS = 2.8;
+const TOAST_MIN_SECONDS = 1.8; // si hay otros esperando
+const toasts = []; // { text, topic, left, line }
+function toast(msg, topic = msg) {
+  const text = inputText(msg), current = toasts.find((t) => t.topic === topic);
+  if (!current) { toasts.push({ text, topic, left: TOAST_SECONDS, line: null }); return; }
+  current.text = text; current.left = TOAST_SECONDS;
+  if (current.line) current.line.textContent = text;
 }
+function updateToasts(dt) {
+  // Con un diálogo, el mapa, la pausa o el resumen delante, los avisos esperan.
+  const held = dialogOpen || mapOpen || paused || !$('ending-overlay').hidden;
+  $('toast').hidden = held;
+  if (held) return;
+  const lines = lowScreen.matches ? 2 : 3;
+  for (const t of toasts.slice(0, lines)) {
+    if (!t.line) { t.line = document.createElement('div'); t.line.textContent = t.text; $('toast').append(t.line); }
+    t.left -= dt;
+    if (t.left <= (toasts.length > lines ? TOAST_SECONDS - TOAST_MIN_SECONDS : 0)) { t.line.remove(); toasts.splice(toasts.indexOf(t), 1); }
+  }
+}
+function clearToasts() { toasts.length = 0; $('toast').textContent = ''; }
 function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
 const clock = new THREE.Clock();
 function nowSeconds() { return clock.elapsedTime; }
@@ -210,20 +231,24 @@ sun.shadow.camera.left = -12; sun.shadow.camera.right = 20;
 sun.shadow.camera.top = 14; sun.shadow.camera.bottom = -10;
 sun.shadow.camera.near = 1; sun.shadow.camera.far = 50; sun.shadow.bias = -0.0004;
 scene.add(sun);
+// Luz propia de una zona: apagada hasta visitarla. Se apaga con intensidad 0,
+// no con visible, para no recompilar los materiales al entrar.
+const zoneLights = [];
+function addZoneLight(light, zoneId) { scene.add(light); zoneLights.push({ light, zoneId, intensity: light.intensity }); }
 for (const z of ['cafeteria', 'refugio']) {
   const r = zoneById[z];
   const light = new THREE.PointLight(0xffd9a0, 18, 12, 1.6);
   light.position.set((r.xMin + r.xMax) / 2, 2.6, (r.zMin + r.zMax) / 2);
-  scene.add(light);
+  addZoneLight(light, z);
 }
 // Sala oscura de la Acaparadora: luz roja tenue, no sala segura.
 const hoarderLight = new THREE.PointLight(0xff4433, 8, 12, 1.6);
 hoarderLight.position.set(7, 2.6, 9);
-scene.add(hoarderLight);
+addZoneLight(hoarderLight, 'acaparadora');
 // Paso F (§12): luz cálida tenue para la arena de la Bola.
 const arenaLight = new THREE.PointLight(0xffd9a0, 12, 12, 1.6);
 arenaLight.position.set(-6, 2.6, -9);
-scene.add(arenaLight);
+addZoneLight(arenaLight, 'arena');
 
 // --- Suelos y paredes ---
 function makeFloorTexture(pair) {
@@ -323,12 +348,19 @@ function createDoorMarker(rect) {
   scene.add(group); doorMarkers.push(group); return group;
 }
 for (const rect of DOOR_RECTS) createDoorMarker(rect);
-// Zonas no visitadas: muros, suelos y marcadores de puerta
-// completamente invisibles (visible=false); se muestran en el
-// momento de visitar la zona. Un marcador solo se muestra si al
-// menos una de las dos zonas que conecta fue visitada.
-// updateWalls() respeta lo mismo en cada fotograma.
+// Objetos fijos (cajas, NPC) que se muestran con la zona en la que están.
+const zoneProps = [];
+function showWithZone(object, x, z) { zoneProps.push({ object, zoneId: zoneAt(x, z)?.id }); }
+// Zonas no visitadas: muros, suelos, objetos, NPC, barreras, luces y
+// marcadores de puerta completamente invisibles; se muestran en el
+// momento de visitar la zona. Un marcador de puerta solo se muestra si
+// al menos una de las dos zonas que conecta fue visitada. updateWalls()
+// y updateEnemyVisibility() respetan lo mismo en cada fotograma.
 function updateVisitedVisibility() {
+  for (const { object, zoneId } of zoneProps) object.visible = !!state.visitedZones[zoneId];
+  for (const { light, zoneId, intensity } of zoneLights) light.intensity = state.visitedZones[zoneId] ? intensity : 0;
+  guildGateMesh.visible = obstacles.includes(guildGate) && !!state.visitedZones.gremio;
+  updateArenaGate();
   for (const mesh of floorMeshes) {
     const visited = !!state.visitedZones[mesh.userData.zoneId];
     mesh.visible = visited;
@@ -344,7 +376,6 @@ function updateVisitedVisibility() {
     marker.visible = zones.length > 0 && zones.some((id) => !!state.visitedZones[id]);
   }
 }
-updateVisitedVisibility();
 
 // --- Obstáculos (cajas/pilares/mesas) ---
 const obstacles = [];
@@ -369,7 +400,7 @@ function addObstacle(x, z, hw, hd, kind) {
       new THREE.MeshStandardMaterial({ color: 0x8a6a35, roughness: 0.85 }));
     m.position.y = hw; m.castShadow = true; m.receiveShadow = true; group.add(m);
   }
-  group.position.set(x, 0, z); scene.add(group);
+  group.position.set(x, 0, z); scene.add(group); showWithZone(group, x, z);
 }
 // Elementos de map.js; un kind desconocido se omite con aviso.
 for (const e of ELEMENTS) {
@@ -390,7 +421,6 @@ obstacles.push(guildGate);
 function openGuildGate() {
   if (!obstacles.includes(guildGate)) return;
   obstacles.splice(obstacles.indexOf(guildGate), 1); guildGateMesh.visible = false;
-  toast('¡Mordecai abre las puertas del Gremio Tutorial!');
 }
 
 // --- Colisión círculo-vs-AABB ---
@@ -399,6 +429,54 @@ function insideRect(x, z, r, rect) {
 }
 function isWalkable(x, z, r = PLAYER_RADIUS) {
   return ZONES.some((z2) => insideRect(x, z, r, z2)) || DOOR_RECTS.some((d) => insideRect(x, z, r, d));
+}
+function isFree(x, z) {
+  return isWalkable(x, z) && !obstacles.some((o) => Math.hypot(
+    x - clamp(x, o.x - o.hw, o.x + o.hw), z - clamp(z, o.z - o.hd, o.z + o.hd)) < PLAYER_RADIUS - 0.01);
+}
+function zoneAt(x, z) {
+  return ZONES.find((zone) => x >= zone.xMin && x <= zone.xMax && z >= zone.zMin && z <= zone.zMax) || null;
+}
+// (x, z) si un personaje cabe ahí; si no, el punto libre más cercano de la zona.
+function freeSpot(x, z, zone) {
+  if (Number.isFinite(x) && Number.isFinite(z) && isFree(x, z)) return { x, z };
+  let best = { x: (zone.xMin + zone.xMax) / 2, z: (zone.zMin + zone.zMax) / 2 }, bestD = Infinity;
+  for (let px = zone.xMin + PLAYER_RADIUS; px <= zone.xMax - PLAYER_RADIUS; px += 0.25) {
+    for (let pz = zone.zMin + PLAYER_RADIUS; pz <= zone.zMax - PLAYER_RADIUS; pz += 0.25) {
+      const d = Math.hypot(px - x, pz - z);
+      if (d < bestD && isFree(px, pz)) { bestD = d; best = { x: px, z: pz }; }
+    }
+  }
+  return best;
+}
+// ¿Cumple `test(x, z)` toda la recta entre dos puntos? El paso es menor que
+// el hueco que deja un muro entre dos zonas.
+function lineIsFree(from, to, test) {
+  const steps = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 0.1);
+  for (let i = 1; i <= steps; i++) {
+    if (!test(from.x + (to.x - from.x) * (i / steps), from.z + (to.z - from.z) * (i / steps))) return false;
+  }
+  return true;
+}
+// Punto al que caminar en línea recta para llegar a `to` rodeando muros y
+// cajas: búsqueda en anchura desde el destino. null si no hay camino.
+const PATH_STEP = 0.25;
+function pathWaypoint(from, to) {
+  if (lineIsFree(from, to, isFree)) return to;
+  const cells = [{ i: 0, j: 0, x: to.x, z: to.z, next: null }], seen = new Set(['0,0']);
+  for (const cell of cells) {
+    if (Math.abs(cell.x - from.x) <= PATH_STEP && Math.abs(cell.z - from.z) <= PATH_STEP && lineIsFree(from, cell, isFree)) {
+      let point = cell;
+      while (point.next && lineIsFree(from, point.next, isFree)) point = point.next;
+      return point;
+    }
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const i = cell.i + di, j = cell.j + dj, x = to.x + i * PATH_STEP, z = to.z + j * PATH_STEP;
+      if (seen.has(`${i},${j}`) || !isFree(x, z)) continue;
+      seen.add(`${i},${j}`); cells.push({ i, j, x, z, next: cell });
+    }
+  }
+  return null;
 }
 function resolveObstacles(entity) {
   for (const o of obstacles) {
@@ -417,15 +495,19 @@ function resolveObstacles(entity) {
   }
 }
 function tryMove(entity, dx, dz) {
+  const { x, z } = entity;
   if (dx !== 0 && isWalkable(entity.x + dx, entity.z)) entity.x += dx;
   if (dz !== 0 && isWalkable(entity.x, entity.z + dz)) entity.z += dz;
   resolveObstacles(entity);
+  // La esquina de una caja junto a un muro puede empujar fuera de la zona.
+  if (!isWalkable(entity.x, entity.z) && isWalkable(x, z)) { entity.x = x; entity.z = z; }
 }
 
 // --- Personajes y enemigos (sprites billboard) ---
 function makeSprite(path, height) {
   const material = new THREE.SpriteMaterial({ map: null, transparent: true, depthWrite: false, alphaTest: 0.05 });
   const sprite = new THREE.Sprite(material);
+  sprite.renderOrder = 1; // tras suelos y muros, que también van en la pasada transparente
   sprite.center.set(0.5, 0.5); sprite.scale.set(height, height, 1);
   sprite.userData.currentPath = path;
   new THREE.TextureLoader().load(path, (tex) => {
@@ -445,7 +527,9 @@ function makeInitialsSprite(initials, color) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(initials, 64, 68);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-  sprite.scale.set(0.9, 0.9, 1); sprite.position.y = 0.75;
+  // Su borde inferior queda por encima de cajas y mesas (hasta 0,9 de alto).
+  sprite.renderOrder = 1; // como en makeSprite
+  sprite.scale.set(0.9, 0.9, 1); sprite.position.y = 1.35;
   return sprite;
 }
 // --- Rig único de protagonista (Carl / Dónut) ---
@@ -636,7 +720,8 @@ function buildRig(kind) {
 const BALL_PIG_COUNT = 8; // cerdos que hay que reventar uno a uno
 const BALL_PIG_HP = 30; // hp total de la Bola = 8 * 30 = 240 (ENEMY_TYPES.ball)
 const BALL_JAM_WINDOW = 6; // segundos atascada contra el Speedbump
-const BALL_LOOP = [{ x: -7.6, z: -10.5 }, { x: -3.4, z: -10.5 }, { x: -3.4, z: -7.5 }, { x: -7.6, z: -7.5 }];
+// Vértices del circuito, dentro de los límites de clampBall.
+const BALL_LOOP = [{ x: -7.6, z: -9.85 }, { x: -3.4, z: -9.85 }, { x: -3.4, z: -7.5 }, { x: -7.6, z: -7.5 }];
 const SPEEDBUMP_SPOTS = [{ x: -7.6, z: -9 }, { x: -3.4, z: -9 }, { x: -5.5, z: -10.5 }];
 function buildBallMesh() {
   const mesh = new THREE.Group();
@@ -1042,12 +1127,13 @@ function squash(entity, kind = 'swipe') {
   entity.attackUntil = nowSeconds() + 0.22;
   entity.attackPoseUntil = poseNow + 0.22;
 }
+// Solo enemigos sin un muro por medio (el mismo margen que los proyectiles).
 function nearestEnemy(from, maxDist) {
   let best = null, bestD = maxDist;
   for (const e of enemies) {
     if (e.state !== 'alive') continue;
     const d = Math.hypot(e.x - from.x, e.z - from.z);
-    if (d < bestD) { bestD = d; best = e; }
+    if (d < bestD && lineIsFree(from, e, (x, z) => isWalkable(x, z, 0.1))) { bestD = d; best = e; }
   }
   return best;
 }
@@ -1075,8 +1161,9 @@ function effectiveDamage(char) {
 }
 function giveItem(itemId) {
   const def = ITEMS[itemId]; if (!def) return;
-  state.inventory[itemId] = (state.inventory[itemId] || 0) + 1;
-  toast(`Obtienes: ${def.name} (${def.rarity})`);
+  if (itemId === 'corona_patrocinador' && state.inventory[itemId] > 0) { toast('Ya llevas la Corona de patrocinador: solo hay una.'); return; }
+  const count = state.inventory[itemId] = (state.inventory[itemId] || 0) + 1;
+  toast(`Obtienes: ${def.name} (${def.rarity})${count > 1 ? ` · tienes ${count}` : ''}`);
   if (def.kind === 'arma' && !state.equipped.arma) equipItem(itemId);
   if (def.kind === 'amuleto' && !state.equipped.amuleto) equipItem(itemId);
 }
@@ -1087,18 +1174,23 @@ function equipItem(itemId) {
 }
 function unequip(slot) { state.equipped[slot] = null; updateHUD(); renderInventory(); }
 function useQuickItem() {
-  if (state.inventory.galleta_mascota > 0) {
+  const { galleta_mascota: cookies = 0, pocion: potions = 0 } = state.inventory;
+  if (!cookies && !potions) { toast('No tienes galletas ni pociones. {Pulsa Q|Toca 🍪} para usarlas.'); return; }
+  // Para quien tenga menos vida en proporción; la galleta solo sirve a Dónut.
+  const share = (c) => c.hp / effectiveMaxHp(c);
+  const hurt = characters.filter((c) => !c.down && share(c) < 1).sort((a, b) => share(a) - share(b));
+  const target = potions ? hurt[0] : hurt.find((c) => c === donut);
+  if (!target) { toast(hurt.length ? 'Las galletas solo curan a Dónut.' : 'Nadie necesita curarse ahora.'); return; }
+  if (target === donut && cookies) {
     state.inventory.galleta_mascota--;
-    if (!donut.down) donut.hp = Math.min(effectiveMaxHp(donut), donut.hp + 30);
-    toast('Dónut se come una galleta y recupera 30 de vida.'); addAudience(3, 'objeto');
-  } else if (state.inventory.pocion > 0) {
-    state.inventory.pocion--;
-    if (!activeChar.down) activeChar.hp = Math.min(effectiveMaxHp(activeChar), activeChar.hp + 40);
-    toast(`${activeChar.name} bebe una poción y recupera 40 de vida.`); addAudience(3, 'objeto');
+    donut.hp = Math.min(effectiveMaxHp(donut), donut.hp + 30);
+    toast('Dónut se come una galleta y recupera 30 de vida.');
   } else {
-    toast('No tienes galletas ni pociones. {Pulsa Q|Toca 🍪} para usarlas.');
-    return;
+    state.inventory.pocion--;
+    target.hp = Math.min(effectiveMaxHp(target), target.hp + 40);
+    toast(`${target.name} bebe una poción y recupera 40 de vida.`);
   }
+  addAudience(3, 'objeto');
   updateHUD(); renderInventory();
 }
 
@@ -1119,6 +1211,7 @@ function onKill(enemy) {
   addAudience(8, 'matar');
   if (enemy.type === 'goblin' && !state.flags.firstGoblinKilled) {
     state.flags.firstGoblinKilled = true; openGuildGate();
+    toast('¡Mordecai abre las puertas del Gremio Tutorial!');
     startDialog('first_goblin_done');
   }
   if (enemy.type === 'dozer') { state.flags.dozerDefeated = true; toast('¡Murder Dozer destruido!'); }
@@ -1156,7 +1249,8 @@ function addAudience(points, source) {
   state.audience = clamp(state.audience + points, 0, 100);
   state.audiencePeak = Math.max(state.audiencePeak || 0, state.audience);
   updateHUD();
-  if (state.audience >= 100) {
+  // Desde el descenso la barra ya no se vacía: su valor es la audiencia final.
+  if (state.audience >= 100 && !state.flags.descentStarted) {
     state.audience = 0;
     toast('🎁 ¡Audiencia al 100%! El Sistema regala un paquete de patrocinador.');
     giveItem('corona_patrocinador'); giveItem('pocion');
@@ -1184,7 +1278,7 @@ function applyJuicerGrab33() {
   carl.down = false; carl.hp = Math.max(Math.ceil(effectiveMaxHp(carl) * 0.3), carl.hp - 10);
   donut.hp = 0; donut.down = true; donut.downAt = nowSeconds();
   spawnSparks(donut.x, 0.8, donut.z, 0x66ccff);
-  if (activeChar === donut && !carl.down) setActive(carl);
+  if (activeChar === donut && !carl.down) handOver(donut, carl);
   toast('Dónut muerde de nuevo… y cae malherida. ¡Termina con The Juicer, Carl!');
   updateHUD(); saveGame();
 }
@@ -1205,7 +1299,7 @@ function damageEnemy(enemy, amount, fromX, fromZ) {
     spawnSparks(enemy.x, 1.1, enemy.z, 0xffd94d);
     if (nowSeconds() - enemy.lastInvulnToast > 1.5) {
       enemy.lastInvulnToast = nowSeconds();
-      toast('La Bola rueda sin parar: ¡invulnerable! Atáscala con el Speedbump.');
+      toast('La Bola rueda sin parar: ¡invulnerable! Atáscala con el Speedbump.', 'bola');
     }
     return;
   }
@@ -1225,7 +1319,7 @@ function damageEnemy(enemy, amount, fromX, fromZ) {
         for (let hi = heads.length - 1; hi >= 0; hi--) if (heads[hi].visible) { heads[hi].visible = false; break; }
       }
       spawnSparks(enemy.x, 1.1, enemy.z, 0xff88aa); triggerScreenShake(0.25, 0.2);
-      toast(pigsLeft > 0 ? `¡Un cerdo revienta! Quedan ${pigsLeft} en la Bola.` : '¡El último cerdo revienta!');
+      toast(pigsLeft > 0 ? `¡Un cerdo revienta! Quedan ${pigsLeft} en la Bola.` : '¡El último cerdo revienta!', 'cerdos');
     }
   }
   if (enemy.hp <= 0) {
@@ -1266,15 +1360,25 @@ function damageCharacter(char, amount, fromX, fromZ) {
   if (char.hp <= 0) {
     char.down = true; char.downAt = nowSeconds(); // syncSpriteVisual aplana sprite o modelo
     if (char === activeChar) {
+      const topic = mounted ? 'moto' : undefined; // sustituye al aviso de bajarse
+      if (mounted) dismountMoto(); // sin conductor no se sigue montado
       const other = characters.find((c) => c !== char);
-      if (other && !other.down) { toast(`¡Ha caído ${char.name}! Cambias a ${other.name}`); setActive(other); }
-      else toast(`¡${char.name} ha caído!`);
+      if (other && !other.down) { toast(`¡Ha caído ${char.name}! Cambias a ${other.name}`, topic); handOver(char, other); }
+      else toast(`¡${char.name} ha caído!`, topic);
     }
   }
 }
+// Al caer el activo, el otro toma el control. Desde otra sala acude junto al
+// caído: el control no salta a una sala lejana (ni a la cura de una segura).
+function handOver(fallen, other) {
+  if (zoneAt(other.x, other.z) !== zoneAt(fallen.x, fallen.z)) { other.x = fallen.x; other.z = fallen.z; }
+  setActive(other);
+}
 function tryAttack(char, aimDir = null) {
   if (mounted) return false;
-  if (state.started && isSafeZone()) {
+  // En la evacuación hay enemigos dentro del refugio: allí sí se puede atacar.
+  const defending = evacuationActive && state.currentZone === 'refugio';
+  if (state.started && isSafeZone() && !defending) {
     // Sala segura: atacar está prohibido; el Sistema lo vigila (D2 / §9).
     toast('Prohibido atacar en una sala segura: el Sistema lo vigila.');
     return false;
@@ -1423,13 +1527,12 @@ onTap('dodge-btn', () => tryDodge(activeChar, currentInput()));
 onTap('quick-btn', useQuickItem);
 onTap('interact-btn', interact);
 onTap('interact-prompt', interact);
-$('debug-toggle-btn').addEventListener('click', toggleDebugHud);
 
 // --- Diálogo ---
 let dialogOpen = false, dialogData = null, dialogIndex = 0, dialogOnEnd = null;
 function startDialog(id, onEnd) {
   const data = DIALOGS[id];
-  if (!data) { toast(`Diálogo «${id}» pendiente de T2.`); return; }
+  if (!data) { toast(`No se encuentra el diálogo «${id}».`); return; }
   dialogData = data; dialogIndex = 0; dialogOnEnd = onEnd || null;
   dialogOpen = true; $('dialog-overlay').hidden = false;
   $('dialog-choices').innerHTML = '';
@@ -1450,14 +1553,18 @@ function renderDialogLine() {
     dialogImage.removeAttribute('src');
     dialogImage.alt = '';
   }
-  $('dialog-next-btn').style.display = dialogIndex < dialogData.lines.length - 1 ? '' : 'none';
-  if (dialogIndex === dialogData.lines.length - 1 && dialogData.choices) showDialogChoices();
+  $('dialog-next-btn').style.display = '';
+  $('dialog-next-btn').textContent = onLastDialogLine() ? 'Cerrar ✕' : 'Siguiente ▶';
+  if (onLastDialogLine() && dialogData.choices) showDialogChoices();
 }
+function onLastDialogLine() { return dialogIndex === dialogData.lines.length - 1; }
 function showDialogChoices() {
   const wrap = $('dialog-choices'); wrap.innerHTML = '';
-  for (const choice of dialogData.choices) {
+  for (const [i, choice] of dialogData.choices.entries()) {
     const btn = document.createElement('button');
     btn.type = 'button'; btn.textContent = inputText(choice.text);
+    const key = document.createElement('span'); // tecla que la elige (ver keydown)
+    key.className = 'solo-teclado'; key.textContent = `${i + 1}. `; btn.prepend(key);
     btn.addEventListener('click', () => applyDialogChoice(choice));
     wrap.appendChild(btn);
   }
@@ -1473,7 +1580,7 @@ function applyDialogChoice(choice) {
   if (choice.giveItem) giveItem(choice.giveItem);
   if (choice.heal) { for (const c of characters) c.hp = effectiveMaxHp(c); }
   if (choice.audience) addAudience(choice.audience, `eleccion-${choice.setFlag || choice.text}`);
-  if (choice.spawnDozer) spawnMurderDozer();
+  if (choice.spawnDozer) spawnMissingBoss('pasillo');
   if (choice.response) {
     dialogData = { ...dialogData, lines: choice.response, choices: undefined };
     dialogIndex = 0; $('dialog-choices').innerHTML = '';
@@ -1508,10 +1615,12 @@ function maybeTriggerGuildLoot() {
   state.flags.guildLootShown = true;
   startDialog('guild_loot', onDonutPrincess);
 }
-$('dialog-next-btn').addEventListener('click', () => {
+function advanceDialog() {
   if (!dialogOpen) return;
-  if (dialogIndex < dialogData.lines.length - 1) { dialogIndex++; renderDialogLine(); }
-});
+  if (!onLastDialogLine()) { dialogIndex++; renderDialogLine(); }
+  else if (!dialogData.choices) endDialog(); // con opciones hay que elegir una
+}
+$('dialog-next-btn').addEventListener('click', advanceDialog);
 $('dialog-skip-btn').addEventListener('click', endDialog);
 
 // --- NPCs ---
@@ -1519,7 +1628,7 @@ const NPC_COLORS = ['#7b5cff', '#2a9d8f', '#e76f51', '#e9c46a', '#4da3ff', '#b45
 function addNpc(id, dialogId, name, x, z, initials) {
   const sprite = makeInitialsSprite(initials, NPC_COLORS[Math.abs([...id].reduce((a, c) => a + c.charCodeAt(0), 0)) % NPC_COLORS.length]);
   const group = new THREE.Group(); group.add(sprite); scene.add(group);
-  group.position.set(x, 0, z);
+  group.position.set(x, 0, z); showWithZone(group, x, z);
   return { id, dialogId, name, x, z, sprite, group };
 }
 const NPCS = [
@@ -1689,19 +1798,25 @@ function mountMoto() {
   carl.group.visible = false; donut.group.visible = false;
   setActive(carl);
   updateMotoVisual(); updateHUD();
-  toast('Carl conduce y Dónut va en el sidecar. {Pulsa E|Toca «🛵 Bajar»} para bajar.');
+  toast('Carl conduce y Dónut va en el sidecar. {Pulsa E|Toca «🛵 Bajar»} para bajar.', 'moto');
 }
 function dismountMoto() {
   if (!mounted) return;
   mounted = false;
   motoPos = { x: carl.x, z: carl.z };
   // Dónut sale detrás de Carl, a lo largo de la dirección de marcha.
-  donut.x = carl.x - (carl.dirX || 1) * 0.9; donut.z = carl.z - (carl.dirZ || 0) * 0.9;
-  resolveObstacles(donut);
+  // A pasos cortos, para que un muro o una caja la detengan.
+  donut.x = carl.x; donut.z = carl.z;
+  for (let i = 0; i < 3; i++) tryMove(donut, -(carl.dirX || 1) * 0.3, -(carl.dirZ || 0) * 0.3);
   carl.group.visible = true; donut.group.visible = true;
   updateMotoVisual(); updateHUD();
-  toast('Habéis bajado de la moto de carbón.');
+  toast('Habéis bajado de la moto de carbón.', 'moto');
   saveGame();
+}
+// Entre la moto y un NPC gana lo más cercano: Rory y Lorelai están junto a ella.
+function motoNearerThanNpcs() {
+  const distance = (p) => Math.hypot(activeChar.x - p.x, activeChar.z - p.z);
+  return nearMoto() && NPCS.every((npc) => distance(motoPos) <= distance(npc));
 }
 let nearestNpc = null;
 // Acción disponible para el personaje activo, por orden de prioridad. La
@@ -1709,6 +1824,12 @@ let nearestNpc = null;
 function currentInteraction() {
   if (isFrozen()) return null;
   if (mounted) return { label: '🛵 Bajar', prompt: '{Presiona E para bajar|Bajar} de la moto', run: dismountMoto };
+  // El Speedbump va antes que la escalera: solo hay anillo con la Bola viva.
+  if (nearestSpeedbumpSpot) {
+    const here = speedbump.placed && Math.hypot(speedbump.x - nearestSpeedbumpSpot.x, speedbump.z - nearestSpeedbumpSpot.z) < 0.1;
+    return here ? { label: '🧱 Recoger', prompt: '{Presiona E para recoger|Recoger} el Speedbump', run: tryPlaceSpeedbump }
+      : { label: '🧱 Colocar', prompt: '{Presiona E para colocar|Colocar} el Speedbump aquí', run: tryPlaceSpeedbump };
+  }
   if (nearStair()) {
     const [label, prompt] = state.flags.floor1Complete ? ['🏆 Resumen', '{Presiona E: ver|Ver} el resumen del piso 1']
       : state.flags.ballPopped ? ['🪜 Bajar', '{Presiona E: bajar|Bajar} al plató de Odette']
@@ -1716,16 +1837,11 @@ function currentInteraction() {
       : ['🪜 Escalera', '{Presiona E: escalera|Escalera} bloqueada (falta Meadow Lark y/o The Juicer)'];
     return { label, prompt, run: tryEnterStair };
   }
-  if (nearestSpeedbumpSpot) {
-    const here = speedbump.placed && Math.hypot(speedbump.x - nearestSpeedbumpSpot.x, speedbump.z - nearestSpeedbumpSpot.z) < 0.1;
-    return here ? { label: '🧱 Recoger', prompt: '{Presiona E para recoger|Recoger} el Speedbump', run: tryPlaceSpeedbump }
-      : { label: '🧱 Colocar', prompt: '{Presiona E para colocar|Colocar} el Speedbump aquí', run: tryPlaceSpeedbump };
-  }
+  if (motoNearerThanNpcs()) return { label: '🛵 Montar', prompt: '{Presiona E para montar|Montar} en la moto de carbón', run: mountMoto };
   if (nearestNpc) {
     const paralyzed = FRANK_MAGGIE.includes(nearestNpc) && state.flags.frankMaggieParalyzed;
     return { label: '💬 Hablar', prompt: `{Presiona E para hablar|Hablar} con ${nearestNpc.name}${paralyzed ? ' (paralizado por el Sistema)' : ''}`, run: talkToNearestNpc };
   }
-  if (nearMoto()) return { label: '🛵 Montar', prompt: '{Presiona E para montar|Montar} en la moto de carbón', run: mountMoto };
   if (canUseDynamiteHere()) return { label: '🧨 Dinamita', prompt: '{Presiona E para usar|Usar} la dinamita goblin y despertar a la Acaparadora', run: wakeHoarder };
   return null;
 }
@@ -1733,7 +1849,7 @@ function interact() { currentInteraction()?.run(); }
 function updateInteractPrompt() {
   nearestNpc = null;
   for (const npc of NPCS) {
-    if (Math.hypot(activeChar.x - npc.x, activeChar.z - npc.z) <= 1.7) { nearestNpc = npc; break; }
+    if (npc.group.visible && Math.hypot(activeChar.x - npc.x, activeChar.z - npc.z) <= 1.7) { nearestNpc = npc; break; }
   }
   // Paso F (§12): Speedbump — nearestSpeedbump() vive más abajo (hoisted);
   // updateSpeedbumpVisual() también.
@@ -1771,6 +1887,8 @@ function talkToNearestNpc() {
       startDialog('guild_mordecai', () => maybeTriggerGuildLoot()); return;
     }
     if (!state.flags.donutPrincess) { maybeTriggerGuildLoot(); return; }
+    // Cacería rechazada: sigue abierta mientras el Dozer viva.
+    if (!state.flags.guildTalked && !state.flags.dozerDefeated) { startDialog('guild_hunt_offer'); return; }
     startDialog('guild_mordecai_again'); return;
   }
   if (nearestNpc.id === 'frank' || nearestNpc.id === 'maggie') {
@@ -1904,8 +2022,9 @@ arenaGateMesh.position.set(-5, 1.1, -7); arenaGateMesh.castShadow = true; scene.
 obstacles.push(arenaGate);
 function updateArenaGate() {
   const open = isStairUnlocked();
-  if (open && obstacles.includes(arenaGate)) { obstacles.splice(obstacles.indexOf(arenaGate), 1); arenaGateMesh.visible = false; }
-  if (!open && !obstacles.includes(arenaGate)) { obstacles.push(arenaGate); arenaGateMesh.visible = true; }
+  if (open && obstacles.includes(arenaGate)) obstacles.splice(obstacles.indexOf(arenaGate), 1);
+  if (!open && !obstacles.includes(arenaGate)) obstacles.push(arenaGate);
+  arenaGateMesh.visible = !open && !!state.visitedZones.gimnasio;
 }
 // Descenso al piso 2, al fondo norte de la arena: solo se ilumina con ballPopped.
 const stairGroup = new THREE.Group();
@@ -1922,7 +2041,7 @@ let stairTopMat = null;
 function updateStairVisual() {
   if (!stairGroup) return;
   updateArenaGate();
-  stairGroup.visible = !!state.visitedZones.arena;
+  stairGroup.visible = !!state.visitedZones.arena && !studioGroup.visible; // el plató ocupa su sitio
   // Paso G: durante el descenso la escalera brilla más que con ballPopped.
   if (stairTopMat) stairTopMat.emissiveIntensity = state.flags.descentStarted ? 2.4 : state.flags.ballPopped ? 1.3 : 0.2;
 }
@@ -1974,11 +2093,11 @@ let odetteNpc = null;
   }
   // Odette: sprite de iniciales + vestido cónico glamuroso y halo neón.
   const odetteGroup = new THREE.Group();
-  odetteGroup.add(makeInitialsSprite('O', '#ff4da6'));
+  const face = makeInitialsSprite('O', '#ff4da6'); face.position.y = 1.65; odetteGroup.add(face); // sobre el vestido
   const gown = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.3, 14), new THREE.MeshStandardMaterial({ color: 0xff4da6, emissive: 0xaa2a6b, emissiveIntensity: 0.6, roughness: 0.55 }));
   gown.position.y = 0.65; gown.castShadow = true; odetteGroup.add(gown);
   const halo = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.05, 8, 24), neonPink);
-  halo.position.y = 1.55; halo.rotation.x = Math.PI / 2; odetteGroup.add(halo);
+  halo.position.y = 2.2; halo.rotation.x = Math.PI / 2; odetteGroup.add(halo);
   const mic = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.45, 8), new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.6, roughness: 0.4 }));
   mic.position.set(0.35, 1.05, 0.15); mic.rotation.z = -0.35; odetteGroup.add(mic);
   odetteGroup.position.set(-5, 0, -9.75); studioGroup.add(odetteGroup);
@@ -1995,7 +2114,7 @@ function showStudio() {
   updateStairVisual();
 }
 function hideStudio() {
-  studioGroup.visible = false;
+  studioGroup.visible = false; updateStairVisual();
   const label = $('studio-label'); if (label) label.hidden = true;
 }
 function startDescent() {
@@ -2004,7 +2123,6 @@ function startDescent() {
   spawnSparks(-5, 1.2, -10, 0xffd94d); spawnSparks(-5, 1.6, -10.4, 0xff4da6);
   triggerScreenShake(0.45, 0.35);
   carl.x = -5.1; carl.z = -10.25; donut.x = -4.55; donut.z = -10.25;
-  toast('La escalera brilla. Carl y Dónut bajan… pero el Sistema los desvía.');
   updateHUD(); saveGame();
   startDialog('descent_intro', startOdetteInterview);
 }
@@ -2054,7 +2172,7 @@ function showFloor1Ending() {
     for (const row of endingDecisions()) { const li = document.createElement('li'); li.textContent = row; list.appendChild(li); }
   }
   const audienceEl = $('ending-audience');
-  if (audienceEl) audienceEl.textContent = `Audiencia final: ${state.finalAudience ?? state.audience} / 100 · Pico: ${state.audiencePeak || state.finalAudience || state.audience} / 100`;
+  if (audienceEl) audienceEl.textContent = `Audiencia final: ${state.finalAudience || state.audiencePeak} / 100 · Pico: ${state.audiencePeak || state.finalAudience || state.audience} / 100`;
   const overlay = $('ending-overlay'); if (overlay) overlay.hidden = false;
   updateHUD(); saveGame();
 }
@@ -2146,9 +2264,9 @@ function ballJamStart(ball) {
       if (ball.state === 'alive' && ball.ballState === 'jammed') { ball.ballJamPaused = false; ball.ballJamUntil = nowSeconds() + ball.ballJamRemaining; }
       saveGame();
     });
-    toast('¡La Bola se atasca en el Speedbump! Agatha aparece con su carrito.');
+    toast('¡La Bola se atasca en el Speedbump! Agatha aparece con su carrito.', 'bola');
   } else {
-    toast('¡La Bola se atasca en el Speedbump! ¡Ataca a los cerdos expuestos!');
+    toast('¡La Bola se atasca en el Speedbump! ¡Ataca a los cerdos expuestos!', 'bola');
   }
   updateSpeedbumpVisual();
 }
@@ -2195,7 +2313,7 @@ function updateBall(ball, dt) {
         ball.ballDirX = (target.x - ball.x) / d2; ball.ballDirZ = (target.z - ball.z) / d2;
       }
       ball.ballState = 'windup'; ball.ballStateUntil = now + 0.9; ballLane.visible = true;
-      toast('¡La Bola acelera! ¡Esquiva la carga!');
+      toast('¡La Bola acelera! ¡Esquiva la carga!', 'bola');
     }
   }
   else if (ball.ballState === 'windup') {
@@ -2219,7 +2337,7 @@ function updateBall(ball, dt) {
     if (!ball.ballJamPaused && now >= (ball.ballJamUntil ?? ball.ballStateUntil)) {
       ball.ballState = 'recover'; ball.ballStateUntil = now + 1.2; ball.ballJamPaused = false;
       if (speedbump.placed) speedbump.spent = true; // hay que recogerlo y reubicarlo
-      toast('La Bola se suelta… ¡recoge el Speedbump y vuelve a colocarlo!');
+      toast('La Bola se suelta… ¡recoge el Speedbump y vuelve a colocarlo!', 'bola');
       updateSpeedbumpVisual();
     }
   }
@@ -2230,11 +2348,22 @@ function updateBall(ball, dt) {
   syncSpriteVisual(ball, ball.ballState === 'loop' || ball.ballState === 'charge', 1, dt);
 }
 // --- Zonas: triggers, spawns, salas seguras ---
-function spawnMurderDozer() {
-  if (state.flags.dozerSpawned) return;
-  state.flags.dozerSpawned = true;
-  makeEnemy('dozer', { x: 9, z: 0 });
-  toast('¡Un Murder Dozer entra en el pasillo!');
+// Jefe (o Murder Dozer) que debe estar vivo en la zona y no está; true si lo
+// hace aparecer.
+function spawnMissingBoss(zoneId) {
+  const f = state.flags;
+  const missing = (type) => !enemies.some((e) => e.type === type && e.state === 'alive');
+  // El Dozer espera en el pasillo aunque se rechace la cacería.
+  if (zoneId === 'pasillo' && (f.guildTalked || f.dozerHuntDeclined) && !f.dozerDefeated && missing('dozer')) {
+    makeEnemy('dozer', { x: 9, z: 0 });
+    toast('¡Un Murder Dozer entra en el pasillo!');
+  } else if (zoneId === 'gimnasio' && !f.juicerDefeated && missing('juicer')) makeEnemy('juicer', { x: -6, z: -5.5 });
+  // Paso F (§12): la Bola solo aparece tras la puerta de la escalera.
+  else if (zoneId === 'arena' && isStairUnlocked() && !f.ballPopped && missing('ball')) makeEnemy('ball', { x: -5.5, z: -9 });
+  // Sin lockout: la jefa despierta y viva reaparece si falta.
+  else if (zoneId === 'acaparadora' && f.hoarderAwakened && !f.hoarderDefeated && missing('hoarder')) makeEnemy('hoarder', { x: 7, z: 10 });
+  else return false;
+  return true;
 }
 function enterZone(zone) {
   if (state.currentZone === zone.id) return;
@@ -2244,7 +2373,6 @@ function enterZone(zone) {
     if (ZONE_SPAWNS[zone.id]) {
       for (const s of ZONE_SPAWNS[zone.id]) makeEnemy(s.type, { x: s.x, z: s.z });
     }
-    if (zone.id === 'pasillo' && state.flags.guildTalked) spawnMurderDozer();
   }
   if (zone.id === 'cafeteria' && !state.flags.frankMaggieEncountered && !dialogOpen) {
     // D2 / §9: primera entrada en la cafetería (sala segura): Frank y Maggie rodean a Carl/Dónut.
@@ -2252,20 +2380,14 @@ function enterZone(zone) {
     startDialog('frank_maggie_encounter', afterFrankMaggieEncounter);
   }
   if (zone.id === 'gremio') maybeTriggerGuildLoot();
-  if (zone.id === 'gimnasio' && !state.flags.juicerDefeated
-    && !enemies.some((e) => e.type === 'juicer' && e.state === 'alive')) {
-    makeEnemy('juicer', { x: -6, z: -5.5 });
-    if (!state.flags.juicerPreShown && !dialogOpen) { state.flags.juicerPreShown = true; startDialog('juicer_pre'); }
+  const bossSpawned = spawnMissingBoss(zone.id);
+  if (zone.id === 'gimnasio' && bossSpawned && !state.flags.juicerPreShown && !dialogOpen) {
+    state.flags.juicerPreShown = true; startDialog('juicer_pre');
   }
   if (zone.id === 'arena') {
-    // Paso F (§12): la Bola solo aparece tras la puerta de la escalera.
-    if (isStairUnlocked() && !state.flags.ballPopped
-      && !enemies.some((e) => e.type === 'ball' && e.state !== 'dying')) {
-      makeEnemy('ball', { x: -5.5, z: -9 });
-      if (!state.flags.ballPreShown && !dialogOpen) {
-        state.flags.ballPreShown = true; showAgathaCameo();
-        startDialog('ball_pre', () => { hideAgathaCameo(); updateHUD(); saveGame(); });
-      }
+    if (bossSpawned && !state.flags.ballPreShown && !dialogOpen) {
+      state.flags.ballPreShown = true; showAgathaCameo();
+      startDialog('ball_pre', () => { hideAgathaCameo(); updateHUD(); saveGame(); });
     }
     updateSpeedbumpVisual();
   }
@@ -2277,10 +2399,6 @@ function enterZone(zone) {
           state.flags.hoarderDynamiteGiven = true; giveItem('dynamite');
         }
       });
-    } else if (state.flags.hoarderAwakened && !state.flags.hoarderDefeated
-      && !enemies.some((e) => e.type === 'hoarder' && e.state !== 'dying')) {
-      // Sin lockout: si se guardó con la jefa despierta y viva, reaparece al entrar.
-      makeEnemy('hoarder', { x: 7, z: 10 });
     }
   }
   updateVisitedVisibility();
@@ -2296,23 +2414,22 @@ function enterZone(zone) {
   }
 }
 function detectZone() {
-  for (const z of ZONES) {
-    if (activeChar.x >= z.xMin && activeChar.x <= z.xMax && activeChar.z >= z.zMin && activeChar.z <= z.zMax) {
-      enterZone(z); return;
-    }
-  }
+  const zone = zoneAt(activeChar.x, activeChar.z);
+  if (zone) enterZone(zone);
 }
 
 // --- Guardado (localStorage, S10) ---
 function saveGame() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      version: 7, zone: state.currentZone, flags: state.flags, inventory: state.inventory,
+      version: 8, zone: state.currentZone, flags: state.flags, inventory: state.inventory,
       equipped: state.equipped, audience: state.audience, visitedZones: state.visitedZones, survivors: state.survivors,
       floorComplete: !!state.flags.floor1Complete, finalAudience: state.finalAudience, audiencePeak: state.audiencePeak || 0,
-      moto: state.flags.motoBuilt ? { x: motoPos.x, z: motoPos.z } : null,
+      moto: state.flags.motoBuilt ? { x: (mounted ? carl : motoPos).x, z: (mounted ? carl : motoPos).z } : null,
       characters: characters.map((c) => ({ id: c.id, hp: c.hp, xp: c.xp, level: c.level, x: c.x, z: c.z })),
       evacuation: evacuationActive ? { active: true, reached: evacuationReached } : null,
+      enemies: enemies.filter((e) => e.state === 'alive')
+        .map((e) => ({ type: e.type, x: e.x, z: e.z, hp: e.hp, evacuation: evacuationEnemies.includes(e) })),
     }));
   } catch { /* almacenamiento no disponible */ }
 }
@@ -2336,9 +2453,11 @@ function loadSave() {
     // v6 -> v7 (Paso G): las banderas de Odette/descenso
     // (descentStarted, odetteInterviewed, fameBeatDone, floor1Complete)
     // también viven en flags; finalAudience/audiencePeak son opcionales
-    // y se derivan de flags/audience al cargar. Aceptar v1-v7 es la
-    // migración completa.
-    return data && [1, 2, 3, 4, 5, 6, 7].includes(data.version) ? data : null;
+    // y se derivan de flags/audience al cargar. v7 -> v8: enemies trae los
+    // enemigos vivos; los guardados anteriores no la traían y applySave
+    // repone los que hacen falta (ver restoreEnemies). Aceptar v1-v8 es
+    // la migración completa.
+    return data && [1, 2, 3, 4, 5, 6, 7, 8].includes(data.version) ? data : null;
   } catch { return null; }
 }
 function migrateVisitedZones(data) {
@@ -2356,6 +2475,39 @@ function migrateVisitedZones(data) {
   if (!flags.meadowlarkEvacuated || !flags.juicerDefeated) delete visited.arena; // Paso F: arena tras la puerta
   return visited;
 }
+// Enemigos vivos del guardado. Hasta v7 no se guardaban: se reponen los que
+// según las banderas seguían vivos y abren paso o misión (los jefes y el
+// Dozer, en spawnMissingBoss).
+function restoreEnemies(data) {
+  if (Array.isArray(data.enemies)) {
+    for (const saved of data.enemies) {
+      if (!saved || !Object.hasOwn(ENEMY_TYPES, saved.type) || !Number.isFinite(saved.hp)) continue;
+      const enemy = makeEnemy(saved.type, freeSpot(saved.x, saved.z, zoneAt(saved.x, saved.z) || zoneById[state.currentZone]));
+      enemy.hp = clamp(saved.hp, 1, enemy.maxHp);
+      if (saved.evacuation) evacuationEnemies.push(enemy);
+      if (enemy.type === 'ball') {
+        // Cada cerdo reventado oculta una cabeza, como en damageEnemy.
+        enemy.pigsRemaining = Math.ceil(enemy.hp / BALL_PIG_HP);
+        const heads = enemy.ballMesh.userData.pigHeads;
+        for (let i = enemy.pigsRemaining; i < BALL_PIG_COUNT; i++) heads[heads.length - 1 - (i - enemy.pigsRemaining)].visible = false;
+      }
+    }
+  } else {
+    if (!state.flags.firstGoblinKilled) { // no ha muerto ningún goblin: siguen todos
+      for (const [zoneId, spawns] of Object.entries(ZONE_SPAWNS)) {
+        if (state.visitedZones[zoneId]) for (const s of spawns) if (s.type === 'goblin') makeEnemy(s.type, { x: s.x, z: s.z });
+      }
+    }
+    if (evacuationActive) {
+      evacuationEnemies = [
+        makeEnemy('goblin', { x: -5.2, z: 4.4 }),
+        makeEnemy('goblin', { x: -7.2, z: 3.9 }),
+        makeEnemy('flame', { x: -3.9, z: 6.0 }),
+      ];
+    }
+  }
+  spawnMissingBoss(state.currentZone); // enterZone no se repite en la zona del guardado
+}
 function applySave(data) {
   state.flags = data.flags || {}; state.inventory = data.inventory || {};
   state.equipped = data.equipped || { arma: null, amuleto: null };
@@ -2366,7 +2518,7 @@ function applySave(data) {
   state.audiencePeak = typeof data.audiencePeak === 'number' ? data.audiencePeak : Math.max(state.audience || 0, 0);
   state.finalAudience = typeof data.finalAudience === 'number' ? data.finalAudience : (state.flags.floor1Complete || data.floorComplete ? (state.audience || 0) : null);
   if (state.flags.floor1Complete) hideStudio();
-  state.currentZone = data.zone || 'entrada';
+  state.currentZone = Object.hasOwn(zoneById, data.zone) ? data.zone : 'entrada';
   mounted = false;
   if (state.flags.motoBuilt) {
     motoPos = data.moto && Number.isFinite(data.moto.x) && Number.isFinite(data.moto.z) ? { x: data.moto.x, z: data.moto.z } : { ...MOTO_HOME };
@@ -2374,46 +2526,38 @@ function applySave(data) {
   } else { motoPos = { ...MOTO_HOME }; motoGroup.visible = false; }
   carl.group.visible = true; donut.group.visible = true;
   if (state.flags.donutPrincess) setDonutSprite('donut_v2'); else setDonutSprite('donut');
-  if (!state.flags.firstGoblinKilled) { if (!obstacles.includes(guildGate)) { obstacles.push(guildGate); guildGateMesh.visible = true; } }
+  if (!state.flags.firstGoblinKilled) { if (!obstacles.includes(guildGate)) obstacles.push(guildGate); }
   else if (obstacles.includes(guildGate)) openGuildGate();
+  updateArenaGate(); // Paso F: puerta según flags, antes de comprobar posiciones
   for (const saved of data.characters || []) {
     const c = characters.find((ch) => ch.id === saved.id); if (!c) continue;
     c.hp = saved.hp; c.xp = saved.xp; c.level = saved.level;
     c.maxHp = effectiveMaxHp(c); c.hp = Math.min(c.hp, c.maxHp);
-    c.x = saved.x; c.z = saved.z; c.down = false;
+    Object.assign(c, freeSpot(saved.x, saved.z, zoneById[state.currentZone]));
+    c.down = !(c.hp > 0); c.downAt = nowSeconds(); // sin vida se carga caído y se recupera
   }
+  activeChar = carl.down && !donut.down ? donut : carl;
   updateVisitedVisibility();
   applyFrankMaggieVisuals(); // D2: parálisis/trampa restauradas desde flags (v4 y anteriores)
-  hideSpeedbump(); hideAgathaCameo(); updateArenaGate(); // Paso F: Speedbump transitorio; puerta según flags
+  hideSpeedbump(); hideAgathaCameo(); // Paso F: Speedbump transitorio
   resetEvacuation();
   if (data.evacuation && data.evacuation.active && state.flags.evacuationStarted && !state.flags.meadowlarkEvacuated) {
     evacuationActive = true; buildResidents();
     const reached = clamp(Math.floor(data.evacuation.reached || 0), 0, RESIDENT_COUNT);
     residents.forEach((r, i) => { r.reached = i < reached; r.group.visible = !r.reached; });
     evacuationReached = reached;
-    evacuationEnemies = [
-      makeEnemy('goblin', { x: -5.2, z: 4.4 }),
-      makeEnemy('goblin', { x: -7.2, z: 3.9 }),
-      makeEnemy('flame', { x: -3.9, z: 6.0 }),
-    ];
   }
-  // Paso F: guardado en la arena con la Bola viva: respawn al continuar
-  // (como la Acaparadora despierta al entrar; sin ballPreShown se omite el intro).
-  if (state.currentZone === 'arena' && isStairUnlocked() && !state.flags.ballPopped) {
-    makeEnemy('ball', { x: -5.5, z: -9 });
-  }
-  // Re-spawn enemigos de zonas no visitadas se hace al entrar; zonas visitadas
-  // con guardado no reaparecen (evita duplicados tras continuar).
+  // Las zonas no visitadas crean sus enemigos al entrar (enterZone).
+  restoreEnemies(data);
   updateHUD();
 }
 function startNewGame() {
   try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
-  resetStateData();
+  resetStateData(); clearToasts();
   resetFrankMaggieState(); // D2: Frank/Maggie despiertos y sin trampa en partida nueva
   resetEvacuation(); // Paso E: sin residentes ni amenazas de evacuación
   hideStudio(); $('ending-overlay').hidden = true; // Paso G: sin plató ni resumen del piso anterior
   hideSpeedbump(); hideAgathaCameo(); ballLane.visible = false; // Paso F
-  if (!obstacles.includes(arenaGate)) { obstacles.push(arenaGate); arenaGateMesh.visible = true; }
   mounted = false; motoPos = { ...MOTO_HOME }; motoGroup.visible = false;
   carl.group.visible = true; donut.group.visible = true;
   for (const e of [...enemies]) removeEnemy(e);
@@ -2423,7 +2567,7 @@ function startNewGame() {
   }
   activeChar = carl;
   setDonutSprite('donut');
-  if (!obstacles.includes(guildGate)) { obstacles.push(guildGate); guildGateMesh.visible = true; }
+  if (!obstacles.includes(guildGate)) obstacles.push(guildGate);
   state.started = true; state.titleVisible = false;
   $('title-screen').hidden = true;
   state.currentZone = null; enterZone(zoneById.entrada);
@@ -2604,14 +2748,12 @@ function updateMouseAim(event) {
   raycaster.setFromCamera(ndc, camera);
   if (raycaster.ray.intersectPlane(floorPlane, aimPoint)) mouseAim = { x: aimPoint.x, z: aimPoint.z };
 }
-// --- Depuración de animación (HUD oculto por defecto; tecla P o botón dbg) ---
+// --- Depuración de animación (HUD oculto por defecto; tecla P) ---
 let debugHudVisible = false;
 function toggleDebugHud() {
   debugHudVisible = !debugHudVisible;
   const hud = $('debug-hud');
   if (hud) hud.hidden = !debugHudVisible;
-  const btn = $('debug-toggle-btn');
-  if (btn) btn.setAttribute('aria-pressed', debugHudVisible ? 'true' : 'false');
   if (debugHudVisible) updateDebugHud();
 }
 function updateDebugHud() {
@@ -2631,7 +2773,12 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (dialogOpen) {
-    if (event.code === 'Enter' || event.code === 'Space') { event.preventDefault(); $('dialog-next-btn').click(); }
+    if (event.code === 'Enter' || event.code === 'Space') {
+      event.preventDefault();
+      if (!event.repeat || !onLastDialogLine()) advanceDialog(); // mantenerla pulsada no cierra
+    }
+    const digit = event.code.match(/^(?:Digit|Numpad)([1-4])$/);
+    if (digit && !event.repeat) $('dialog-choices').children[digit[1] - 1]?.click();
     return;
   }
   if (event.code === 'Escape') {
@@ -3018,15 +3165,16 @@ function applyKnockback(entity, dt) {
     const decay = Math.exp(-8 * dt); entity.kx *= decay; entity.kz *= decay;
   }
 }
-function updatePlayer(char, dt) {
-  if (char.down) {
-    if (nowSeconds() - char.downAt > 3.5) {
-      char.down = false; char.hp = Math.ceil(effectiveMaxHp(char) * 0.5);
-      char.x = activeChar.x - 0.8; char.z = activeChar.z;
-      toast(`${char.name} se recupera`); updateHUD();
-    }
-    syncSpriteVisual(char, false, 0, dt); return;
+// Caído, sea el activo o el compañero: a los 3,5 s se levanta donde cayó.
+function updateDown(char, dt) {
+  if (nowSeconds() - char.downAt > 3.5) {
+    char.down = false; char.hp = Math.ceil(effectiveMaxHp(char) * 0.5);
+    toast(`${char.name} se recupera`); updateHUD();
   }
+  syncSpriteVisual(char, false, 0, dt);
+}
+function updatePlayer(char, dt) {
+  if (char.down) { updateDown(char, dt); return; }
   applyKnockback(char, dt);
   const input = currentInput();
   const dodging = nowSeconds() < char.dodgeUntil;
@@ -3048,8 +3196,20 @@ function updatePlayer(char, dt) {
   syncSpriteVisual(char, actuallyMoving,
     actuallyMoving ? clamp(movedDist / Math.max(dt, 1e-6) / char.speed, 0, 1) : 0, dt);
 }
+// Un paso hacia `target` rodeando muros y cajas; false si no hay camino.
+function walkToward(char, target, dt) {
+  const point = pathWaypoint(char, target);
+  if (!point) return false;
+  const dx = point.x - char.x, dz = point.z - char.z, dist = Math.hypot(dx, dz) || 1;
+  const step = Math.min(char.speed * dt, dist);
+  tryMove(char, (dx / dist) * step, (dz / dist) * step);
+  char.dirX = dx / dist; char.dirZ = dz / dist;
+  if (dx < -0.1) char.facing = -1; else if (dx > 0.1) char.facing = 1;
+  return true;
+}
 function updateCompanion(char, dt) {
-  if (char.down || char === activeChar) return;
+  if (char === activeChar) return;
+  if (char.down) { updateDown(char, dt); return; }
   applyKnockback(char, dt);
   const target = nearestEnemy(char, 5);
   let moving = false;
@@ -3058,16 +3218,15 @@ function updateCompanion(char, dt) {
     // Dónut sin donutPrincess: sin misiles, solo melee -> cierra a
     // 1.2 (tryAttack ya bloquea spawnProjectile sin la bandera).
     const desired = (char.kind === 'carl' || (char.kind === 'donut' && !state.flags.donutPrincess)) ? 1.2 : 2.0;
-    if (dist > desired) { tryMove(char, (dx / dist) * char.speed * dt, (dz / dist) * char.speed * dt); moving = true; }
+    if (dist > desired) moving = walkToward(char, target, dt);
     char.dirX = dx / dist; char.dirZ = dz / dist;
     if (dx < -0.1) char.facing = -1; else if (dx > 0.1) char.facing = 1;
     tryAttack(char, { x: dx, z: dz });
   } else {
-    const dx = activeChar.x - char.x, dz = activeChar.z - char.z, dist = Math.hypot(dx, dz);
-    if (dist > 1.8) {
-      tryMove(char, (dx / dist) * char.speed * dt, (dz / dist) * char.speed * dt);
-      moving = true; char.dirX = dx / dist; char.dirZ = dz / dist;
-      if (dx < -0.1) char.facing = -1; else if (dx > 0.1) char.facing = 1;
+    const dist = Math.hypot(activeChar.x - char.x, activeChar.z - char.z);
+    if (dist > 1.8 || !lineIsFree(char, activeChar, isFree)) {
+      moving = walkToward(char, activeChar, dt);
+      if (!moving) { char.x = activeChar.x; char.z = activeChar.z; } // sin camino: junto al activo
     }
   }
   syncSpriteVisual(char, moving, moving ? 1 : 0, dt);
@@ -3220,6 +3379,9 @@ function updateSparks(dt) {
     if (s.life >= s.max) { scene.remove(s.mesh); sparks.splice(i, 1); }
   }
 }
+function updateEnemyVisibility() {
+  for (const e of enemies) e.group.visible = !!state.visitedZones[zoneAt(e.x, e.z)?.id];
+}
 function updateWalls() {
   const camDir = new THREE.Vector3().subVectors(activeChar.group.position, camera.position);
   const distPlayer = camDir.length(); camDir.normalize();
@@ -3236,6 +3398,7 @@ function updateWalls() {
     const distWall = toWall.length(); toWall.normalize();
     const between = toWall.dot(camDir) > 0.85 && distWall < distPlayer - 0.3;
     wall.material.opacity = between ? 0.25 : 1;
+    wall.material.depthWrite = !between; // atenuado no recorta los marcadores de detrás
   }
 }
 function updateCamera(dt) {
@@ -3267,7 +3430,7 @@ function animate() {
   if (!isFrozen()) {
     poseNow += dt;
     updatePlayer(activeChar, dt);
-    if (mounted) { donut.x = carl.x; donut.z = carl.z; }
+    if (mounted) { donut.x = carl.x; donut.z = carl.z; if (donut.down) updateDown(donut, dt); }
     else for (const c of characters) if (c !== activeChar) updateCompanion(c, dt);
     updateMotoVisual();
     for (const e of [...enemies]) updateEnemy(e, dt);
@@ -3276,6 +3439,7 @@ function animate() {
     updateSparks(dt);
     detectZone();
   }
+  updateEnemyVisibility(); updateToasts(dt);
   updateInteractPrompt(); // también en pausa o diálogo, para ocultarlo
   updateCamera(dt);
   updateWalls();
@@ -3284,7 +3448,8 @@ function animate() {
   if (mapOpen) drawFloorMap($('full-map-canvas'), { labels: true });
   renderer.render(scene, camera);
 }
+updateVisitedVisibility();
 updateHUD();
 animate();
 window.__gameReady = true;
-export { SCENES }; // referencia explícita: las escenas T2 viven en story.js
+export { SCENES }; // referencia explícita: las escenas viven en story.js
