@@ -29,7 +29,7 @@
 <script>
 (function () {
   const loading = document.getElementById('loading'), bar = document.getElementById('bar'), note = document.getElementById('note');
-  const engine = new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3868080,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4});
+  const engine = new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":4659956,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4});
   function fail(text) { bar.hidden = true; note.textContent = text; loading.hidden = false; }
   const missing = Engine.getMissingFeatures({ threads: false });
   if (missing.length) { fail('Este navegador no puede con el juego. Le falta: ' + missing.join(', ')); return; }
