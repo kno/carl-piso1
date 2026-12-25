@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Dungeon Crawler Carl — Piso 1</title>
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0a120c; color: #fff8dd; font-family: system-ui, sans-serif; touch-action: none; overscroll-behavior: none; }
+  #canvas { display: block; outline: none; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: #0a120c; }
+  #loading[hidden] { display: none; }
+  h1 { margin: 0; font-size: 26px; }
+  p { margin: 0; font-size: 15px; max-width: 46ch; line-height: 1.4; }
+  progress { width: min(320px, 70vw); height: 12px; accent-color: #f0c850; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Tu navegador no admite el elemento canvas.</canvas>
+<div id="loading" role="status">
+  <h1>Dungeon Crawler Carl</h1>
+  <progress id="bar" max="1" value="0" aria-label="Carga del juego"></progress>
+  <p id="note">Cargando la mazmorra…</p>
+</div>
+<noscript>Activa JavaScript para jugar.</noscript>
+<script src="index.js"></script>
+<script>
+(function () {
+  const loading = document.getElementById('loading'), bar = document.getElementById('bar'), note = document.getElementById('note');
+  const engine = new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":695376,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4});
+  function fail(text) { bar.hidden = true; note.textContent = text; loading.hidden = false; }
+  const missing = Engine.getMissingFeatures({ threads: false });
+  if (missing.length) { fail('Este navegador no puede con el juego. Le falta: ' + missing.join(', ')); return; }
+  engine.startGame({
+    onProgress: function (current, total) {
+      if (!total) { bar.removeAttribute('value'); return; }
+      bar.value = current / total;
+      note.textContent = current < total ? 'Cargando la mazmorra… ' + Math.floor(100 * current / total) + ' %' : 'Preparando la mazmorra…';
+    },
+  }).then(function () { loading.hidden = true; document.getElementById('canvas').focus(); })
+    .catch(function (error) { console.error(error); fail('No se ha podido cargar el juego. Recarga la página para volver a intentarlo.'); });
+}());
+</script>
+</body>
+</html>
+
