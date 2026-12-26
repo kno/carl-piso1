@@ -2,262 +2,73 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<base href="../">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Dungeon Crawler Carl — Piso 1</title>
-<link rel="stylesheet" href="styles.css?v=20261224g">
-<script>
-  // Clase «tactil»: indicaciones táctiles en vez de teclas. Parte del puntero
-  // principal y sigue a la última entrada usada (portátil táctil, tableta con teclado).
-  (function () {
-    function setTouch(on) { document.documentElement.classList.toggle('tactil', on); }
-    setTouch(matchMedia('(pointer: coarse)').matches);
-    addEventListener('pointerdown', function (e) { setTouch(e.pointerType !== 'mouse'); }, true);
-    addEventListener('keydown', function () { setTouch(false); }, true);
-  })();
-</script>
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-  }
-}
-</script>
+<meta name="theme-color" content="#0a120c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Carl">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0a120c; color: #fff8dd; font-family: system-ui, sans-serif; touch-action: none; overscroll-behavior: none; -webkit-text-size-adjust: 100%; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  body { position: fixed; inset: 0; } /* sin rebote en el iPhone */
+  #safe-area { position: fixed; visibility: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #canvas { display: block; outline: none; touch-action: none; }
+  #loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: #0a120c; }
+  #loading[hidden] { display: none; }
+  h1 { margin: 0; font-size: 26px; }
+  p { margin: 0; font-size: 15px; max-width: 46ch; line-height: 1.4; }
+  #hint { display: grid; justify-items: center; gap: 12px; }
+  #hint[hidden], #play[hidden] { display: none; }
+  #play { min-width: 160px; min-height: 48px; border: 1px solid #f0c850; border-radius: 8px; background: #26403a; color: inherit; font: inherit; }
+  progress { width: min(320px, 70vw); height: 12px; accent-color: #f0c850; }
+</style>
 </head>
 <body>
-<div id="game-container" aria-label="Escenario 3D del juego">
-  <div id="damage-layer" aria-hidden="true"></div>
-
-  <header id="hud-top">
-    <div id="portraits">
-      <button type="button" class="portrait active" id="portrait-carl" data-character="carl" aria-label="Controlar a Carl">
-        <img src="../assets/previews/fase1/carl.webp" alt="Carl">
-        <span class="portrait-name">Carl</span>
-        <span class="hp-bar"><span class="hp-fill" id="hp-carl-fill"></span></span>
-        <span class="hp-text" id="hp-carl-text">100 / 100</span>
-        <span class="xp-text" id="xp-carl-text">Nv. 1 · 0 XP</span>
-      </button>
-      <button type="button" class="portrait" id="portrait-donut" data-character="donut" aria-label="Controlar a Dónut">
-        <img id="donut-portrait-img" src="../assets/previews/fase1/donut-v1.webp" alt="Dónut">
-        <span class="portrait-name">Dónut</span>
-        <span class="hp-bar"><span class="hp-fill" id="hp-donut-fill"></span></span>
-        <span class="hp-text" id="hp-donut-text">70 / 70</span>
-        <span class="xp-text" id="xp-donut-text">Nv. 1 · 0 XP</span>
-      </button>
-    </div>
-    <div id="audience-wrap" title="Medidor de audiencia">
-      <span>👁 Audiencia</span>
-      <span class="audience-bar"><span class="audience-fill" id="audience-fill"></span></span>
-      <span id="audience-text">0 / 100</span>
-    </div>
-    <div id="system-buttons">
-      <button type="button" id="map-btn" aria-label="Mapa completo" aria-pressed="false" title="Mapa completo (M)">🗺 Mapa</button>
-      <button type="button" id="inventory-btn" aria-label="Inventario">🎒 Inv.</button>
-      <button type="button" id="pause-btn" aria-label="Pausar">⏸ Pausa</button>
-    </div>
-  </header>
-
-  <!-- Columna central: los avisos (#toast) van debajo de los rótulos, sin taparlos -->
-  <div id="hud-center">
-    <div id="zone-label" aria-hidden="true"></div>
-    <div id="countdown-label" aria-hidden="true">Día 1 de 5</div>
-    <div id="survivors-label" aria-hidden="true">Supervivientes: 5,214</div>
-    <div id="evacuation-label" aria-hidden="true" hidden>🚶 Evacuación Meadow Lark: 0 / 10 residentes</div>
-    <div id="studio-label" aria-hidden="true" hidden>🎬 EN DIRECTO · Plató de Odette</div>
-    <div id="toast" role="status" aria-live="polite"></div>
-  </div>
-  <p id="glb-status" role="status" aria-live="polite">Cargando modelo 3D de la Acaparadora…</p>
-  <div id="glb-error" role="alert" hidden>
-    <strong>No se pudo cargar un modelo 3D.</strong>
-    <span id="glb-error-detail">El GLB no se cargó; se usa el sprite recortado de respaldo.</span>
-  </div>
-  <button type="button" id="interact-prompt" hidden></button>
-
-  <button type="button" id="fullscreen-btn" aria-label="Pantalla completa" aria-pressed="false" title="Pantalla completa">⛶</button>
-  <div id="debug-hud" hidden></div>
-
-  <!-- Minimapa (esquina superior derecha): solo zonas visitadas -->
-  <div id="minimap-wrap" hidden>
-    <span id="minimap-label">Mapa</span>
-    <canvas id="minimap-canvas" width="280" height="167" aria-label="Minimapa del piso" role="img"></canvas>
-  </div>
-
-  <div id="joystick" aria-hidden="true"><div id="joystick-knob"></div></div>
-  <div id="rotate-notice" aria-hidden="true">📱 Gira tu dispositivo para jugar en horizontal</div>
-
-  <div id="actions">
-    <button type="button" id="quick-btn" aria-label="Usar objeto rápido">🍪<span class="solo-teclado"> Q</span></button>
-    <button type="button" id="switch-btn" aria-label="Cambiar de personaje">⇄<span class="solo-teclado"> Tab</span></button>
-    <button type="button" id="dodge-btn" aria-label="Esquivar">💨 Esquiva</button>
-    <button type="button" id="interact-btn" hidden></button>
-    <button type="button" id="attack-btn" aria-label="Atacar">⚔ Atacar</button>
-  </div>
-
-  <!-- Pantalla de título -->
-  <div id="title-screen">
-    <h1>Dungeon Crawler Carl</h1>
-    <p class="subtitle">Piso 1</p>
-    <p class="title-note">Desde la Transformación hasta la escalera al piso 2.</p>
-    <button type="button" id="new-game-btn">▶ Nueva partida</button>
-    <button type="button" id="continue-btn" hidden>↻ Continuar</button>
-    <p class="title-hint solo-tactil">Arrastra en la mitad izquierda para moverte · ⚔ ataca · 💨 esquiva · ⇄ cambia · 🍪 objeto rápido · El botón dorado habla, monta la moto o coloca el Speedbump · Pellizca para el zoom</p>
-    <p class="title-hint solo-teclado">WASD / flechas · Ratón para apuntar · Espacio esquiva · Tab cambia · E habla, monta la moto o coloca el Speedbump en la arena · I inventario · Q objeto rápido · M mapa</p>
-  </div>
-
-  <!-- Diálogo -->
-  <div id="dialog-overlay" hidden>
-    <div id="dialog-box" role="dialog" aria-modal="true" aria-labelledby="dialog-name">
-      <img id="dialog-image" alt="" hidden>
-      <div id="dialog-speaker"><span id="dialog-name">Sistema</span></div>
-      <p id="dialog-text"></p>
-      <div id="dialog-choices"></div>
-      <div id="dialog-controls">
-        <button type="button" id="dialog-skip-btn">Saltar</button>
-        <button type="button" id="dialog-next-btn">Siguiente ▶</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Inventario / atributos -->
-  <div id="inventory-overlay" hidden>
-    <div id="inventory-box" role="dialog" aria-modal="true" aria-label="Inventario y atributos">
-      <h2>🎒 Inventario</h2>
-      <div id="inventory-main">
-        <div>
-          <h3>Equipo</h3>
-          <div class="equip-row"><span>Arma</span><span id="equip-arma">—</span><button type="button" id="unequip-arma">Quitar</button></div>
-          <div class="equip-row"><span>Amuleto</span><span id="equip-amuleto">—</span><button type="button" id="unequip-amuleto">Quitar</button></div>
-          <h3>Atributos <span id="attrs-char"></span></h3>
-          <div id="attrs-list"></div>
-          <p class="joke-note">Los Pies son un atributo oficial del Sistema. No preguntes por qué.</p>
-          <h3>Objetos rápidos</h3>
-          <button type="button" id="quick-use-btn">🍪 Usar objeto rápido<span class="solo-teclado"> (Q)</span></button>
-        </div>
-        <div>
-          <h3>Botín</h3>
-          <div id="inventory-grid"></div>
-        </div>
-      </div>
-      <button type="button" id="inventory-close-btn">Cerrar<span class="solo-teclado"> (I)</span></button>
-    </div>
-  </div>
-
-  <!-- Mapa completo (M): solo zonas visitadas -->
-  <div id="map-overlay" hidden>
-    <div id="map-box" role="dialog" aria-modal="true" aria-labelledby="map-title">
-      <h2 id="map-title">🗺 Mapa del piso</h2>
-      <p id="map-progress">Descubiertas: 0 de 9</p>
-      <canvas id="full-map-canvas" width="780" height="465" aria-label="Mapa completo del piso" role="img"></canvas>
-      <ul id="map-legend">
-        <li><span class="legend-swatch legend-combat"></span> Zona de combate</li>
-        <li><span class="legend-swatch legend-safe"></span> Zona segura</li>
-        <li><span class="legend-swatch legend-secret"></span> Zona secreta</li>
-        <li><span class="legend-swatch legend-door"></span> Puerta (ambas zonas visitadas)</li>
-        <li><span class="legend-dot legend-you"></span> Tú (personaje activo)</li>
-        <li><span class="legend-dot legend-companion"></span> Compañero</li>
-        <li>🛵 Moto de carbón</li>
-      </ul>
-      <p class="map-note">Las zonas sin visitar no se muestran.<span class="solo-teclado"> Pulsa M o Esc para cerrar.</span></p>
-      <button type="button" id="map-close-btn">Cerrar<span class="solo-teclado"> (M)</span></button>
-    </div>
-  </div>
-
-  <!-- Final del piso 1 (Paso G): resumen, audiencia y teaser del piso 2 -->
-  <div id="ending-overlay" hidden>
-    <div id="ending-box" role="dialog" aria-modal="true" aria-labelledby="ending-title">
-      <h2 id="ending-title">🏆 Piso 1 completado</h2>
-      <p class="ending-note">Carl y Dónut bajaron… y acabaron en el plató de Odette. Ya no son solo supervivientes.</p>
-      <p id="ending-audience">Audiencia final: 0 / 100</p>
-      <h3>Decisiones del piso 1</h3>
-      <ul id="ending-decisions"></ul>
-      <p id="ending-teaser">Teaser del piso 2: el descenso sigue, pero el Sistema ya os ha puesto delante de las cámaras. Lo que viene es más grande… y más peligroso.</p>
-      <div id="ending-actions">
-        <button type="button" id="ending-title-btn">Volver al título</button>
-        <button type="button" id="ending-restart-btn">Reiniciar piso 1</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Pausa -->
-  <div id="pause-overlay" hidden>
-    <div class="pause-box">
-      <h2>Pausa</h2>
-      <p>Partida guardada automáticamente.</p>
-      <button type="button" id="resume-btn">▶ Seguir</button>
-      <button type="button" id="pause-inventory-btn">🎒 Inventario</button>
-    </div>
-  </div>
-
-  <div id="cdn-error" hidden>
-    <h1>No se pudo cargar el motor 3D</h1>
-    <p>Three.js no se cargó desde el CDN. Comprueba tu conexión y recarga la página.</p>
+<canvas id="canvas" tabindex="0">Tu navegador no admite el elemento canvas.</canvas>
+<div id="loading" role="status">
+  <h1>Dungeon Crawler Carl</h1>
+  <progress id="bar" max="1" value="0" aria-label="Carga del juego"></progress>
+  <p id="note">Cargando la mazmorra…</p>
+  <div id="hint" hidden>
+    <p>Para jugar a pantalla completa en el iPhone, toca Compartir y elige «Añadir a pantalla de inicio».</p>
+    <button id="play" type="button" hidden>Jugar</button>
   </div>
 </div>
-
+<div id="safe-area"></div>
+<noscript>Activa JavaScript para jugar.</noscript>
+<script src="v-696dc83ada/page.js"></script>
+<script src="v-696dc83ada/index.js"></script>
 <script>
-  window.__gameReady = false;
-  setTimeout(function () {
-    if (!window.__gameReady) {
-      var el = document.getElementById('cdn-error');
-      if (el) el.hidden = false;
-    }
-  }, 10000);
+(function () {
+  const loading = document.getElementById('loading'), bar = document.getElementById('bar'), note = document.getElementById('note');
+  const hint = document.getElementById('hint'), play = document.getElementById('play'), needsHint = carlPage.needsHint();
+  hint.hidden = !needsHint;
+  const engine = new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"v-696dc83ada/index","experimentalVK":false,"fileSizes":{"v-696dc83ada/index.pck":4670912,"v-696dc83ada/index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"v-696dc83ada/index.pck"});
+  function fail(text) { bar.hidden = true; note.textContent = text; loading.hidden = false; }
+  const missing = Engine.getMissingFeatures({ threads: false });
+  if (missing.length) { fail('Este navegador no puede con el juego. Le falta: ' + missing.join(', ')); return; }
+  engine.startGame({
+    onProgress: function (current, total) {
+      if (!total) { bar.removeAttribute('value'); return; }
+      bar.value = current / total;
+      note.textContent = current < total ? 'Cargando la mazmorra… ' + Math.floor(100 * current / total) + ' %' : 'Preparando la mazmorra…';
+    },
+  }).then(function () {
+    function open() { loading.hidden = true; document.getElementById('canvas').focus(); }
+    if (!needsHint) { open(); return; }
+    // La ayuda del iPhone se lee antes de empezar: nunca encima del juego.
+    bar.hidden = true; note.hidden = true; play.hidden = false;
+    play.addEventListener('click', function () { carlPage.hintSeen(); open(); });
+  })
+    .catch(function (error) { console.error(error); fail('No se ha podido cargar el juego. Recarga la página para volver a intentarlo.'); });
+}());
 </script>
-<script>
-  // Pantalla completa: botón manual + intento automático en el primer toque
-  // de "Nueva partida"/"Continuar" en móvil (incluido el bloqueo en vertical).
-  // Sin tocar game.js: solo usa APIs estándar y captura errores (best-effort).
-  (function () {
-    var btn = document.getElementById('fullscreen-btn');
-    var el = document.documentElement;
-    function isFullscreen() {
-      return !!(document.fullscreenElement || document.webkitFullscreenElement);
-    }
-    function fsSupported() {
-      return typeof el.requestFullscreen === 'function' ||
-             typeof el.webkitRequestFullscreen === 'function';
-    }
-    function requestFullscreen() {
-      try {
-        if (typeof el.requestFullscreen === 'function') {
-          var p = el.requestFullscreen();
-          if (p && p.catch) p.catch(function () {});
-        } else if (typeof el.webkitRequestFullscreen === 'function') {
-          el.webkitRequestFullscreen();
-        }
-      } catch (e) {}
-    }
-    function exitFullscreen() {
-      try {
-        if (typeof document.exitFullscreen === 'function') {
-          var p = document.exitFullscreen();
-          if (p && p.catch) p.catch(function () {});
-        } else if (typeof document.webkitExitFullscreen === 'function') {
-          document.webkitExitFullscreen();
-        }
-      } catch (e) {}
-    }
-    if (!btn || !fsSupported()) { if (btn) btn.hidden = true; return; }
-    btn.addEventListener('click', function () {
-      if (isFullscreen()) exitFullscreen(); else requestFullscreen();
-    });
-    function syncBtn() { btn.setAttribute('aria-pressed', isFullscreen() ? 'true' : 'false'); }
-    document.addEventListener('fullscreenchange', syncBtn);
-    document.addEventListener('webkitfullscreenchange', syncBtn);
-    syncBtn();
-    var autoTried = false;
-    function autoFullscreen() {
-      if (autoTried) return;
-      autoTried = true;
-      if (isFullscreen() || !fsSupported() || window.innerWidth > 1024) return;
-      requestFullscreen();
-    }
-    ['new-game-btn', 'continue-btn'].forEach(function (id) {
-      var b = document.getElementById(id);
-      if (b) b.addEventListener('click', autoFullscreen);
-    });
-  })();
-</script>
-<script type="module" src="game.js?v=20261224g"></script>
 </body>
 </html>
+

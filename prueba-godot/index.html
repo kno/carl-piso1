@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<base href="../">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Dungeon Crawler Carl — Piso 1</title>
 <meta name="theme-color" content="#0a120c">
@@ -41,14 +42,14 @@
 </div>
 <div id="safe-area"></div>
 <noscript>Activa JavaScript para jugar.</noscript>
-<script src="page.js"></script>
-<script src="index.js"></script>
+<script src="v-696dc83ada/page.js"></script>
+<script src="v-696dc83ada/index.js"></script>
 <script>
 (function () {
   const loading = document.getElementById('loading'), bar = document.getElementById('bar'), note = document.getElementById('note');
   const hint = document.getElementById('hint'), play = document.getElementById('play'), needsHint = carlPage.needsHint();
   hint.hidden = !needsHint;
-  const engine = new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":4664300,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4});
+  const engine = new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"v-696dc83ada/index","experimentalVK":false,"fileSizes":{"v-696dc83ada/index.pck":4670912,"v-696dc83ada/index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"v-696dc83ada/index.pck"});
   function fail(text) { bar.hidden = true; note.textContent = text; loading.hidden = false; }
   const missing = Engine.getMissingFeatures({ threads: false });
   if (missing.length) { fail('Este navegador no puede con el juego. Le falta: ' + missing.join(', ')); return; }
